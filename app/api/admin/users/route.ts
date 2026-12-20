@@ -100,7 +100,7 @@ export async function POST(req: Request) {
 
       let className = (u.class_name || '').trim();
       if (u.role === 'student') {
-        if (!adm) throw new Error('Admission number is required for students.');
+        if (!adm) throw new Error('Portal ID is required for students.');
         const matched = matchClass(className);
         if (!matched) throw new Error('Choose a valid class, for example Basic 3, JSS 1 or SS1 Science.');
         className = matched;
@@ -145,7 +145,7 @@ export async function POST(req: Request) {
       if (pErr) {
         await admin.auth.admin.deleteUser(created.user.id);
         throw new Error(
-          /duplicate|unique/i.test(pErr.message) ? 'This admission number or login ID already exists.' : pErr.message
+          /duplicate|unique/i.test(pErr.message) ? 'This Portal ID or login ID already exists.' : pErr.message
         );
       }
 

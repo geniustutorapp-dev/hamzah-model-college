@@ -106,13 +106,13 @@ export default function LoginPage() {
           <div className="mb-4 h-[3px] w-12" style={{ backgroundColor: GOLD }} />
           <h1 className="font-serif text-3xl font-bold text-slate-900">Sign in</h1>
           <p className="mt-1.5 text-sm text-slate-500">
-            Students: use your admission number. Staff and parents: use your email or login ID.
+            Students: use your Portal ID. Staff and parents: use your email or login ID.
           </p>
 
           <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
             <div>
               <label htmlFor="identifier" className="mb-1.5 block text-sm font-medium text-slate-800">
-                Admission number or email
+                Portal ID or email
               </label>
               <div className="relative">
                 <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />

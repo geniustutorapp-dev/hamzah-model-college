@@ -31,7 +31,7 @@ export default function LoginPage() {
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-    const [year, setYear] = useState(2026);
+  const [year, setYear] = useState(2026);
 
   useEffect(() => {
     setYear(new Date().getFullYear());
@@ -187,7 +187,8 @@ export default function LoginPage() {
       </main>
 
       <footer className="px-5 pb-6 text-center text-xs text-slate-400">
-                © {year} Hamzah Model College
+        © {year} Hamzah Model College
+      </footer>
     </div>
   );
 }

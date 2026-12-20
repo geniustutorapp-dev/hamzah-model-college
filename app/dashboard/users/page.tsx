@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
 import { ArrowLeft, Download, KeyRound, Loader2, Upload } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { CLASSES } from '@/lib/classes';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -230,7 +231,7 @@ export default function UsersPage() {
   function downloadTemplate() {
     const t =
       csvRole === 'student'
-        ? 'full_name,admission_number,class_name\nAisha Bello,HMC/2026/001,JSS 1A\n'
+        ? 'full_name,admission_number,class_name\nAisha Bello,HMC/2026/001,SS1 Science\n'
         : csvRole === 'parent'
         ? 'full_name,email,login_id,children\nMr Bello,,P-001,HMC/2026/001;HMC/2026/002\n'
         : 'full_name,email\nMrs Adeyemi,adeyemi@example.com\n';
@@ -335,7 +336,10 @@ export default function UsersPage() {
                 </div>
                 <div>
                   <label className={LABEL} htmlFor="cls">Class</label>
-                  <input id="cls" value={cls} onChange={(e) => setCls(e.target.value)} className={INPUT} placeholder="JSS 1A" />
+                  <select id="cls" value={cls} onChange={(e) => setCls(e.target.value)} className={INPUT} required>
+                    <option value="">Choose a class</option>
+                    {CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
+                  </select>
                 </div>
               </>
             )}

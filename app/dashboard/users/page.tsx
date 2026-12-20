@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -172,7 +173,7 @@ export default function UsersPage() {
       role: csvRole,
       full_name: r.full_name || r.name || '',
       email: r.email || '',
-      admission_number: r.admission_number || '',
+      admission_number: r.admission_number || r.portal_id || '',
       login_id: r.login_id || '',
       class_name: r.class_name || r.class || '',
       children: r.children || '',
@@ -231,7 +232,7 @@ export default function UsersPage() {
   function downloadTemplate() {
     const t =
       csvRole === 'student'
-        ? 'full_name,admission_number,class_name\nAisha Bello,HMC/2026/001,SS1 Science\n'
+        ? 'full_name,portal_id,class_name\nAisha Bello,HMC/2026/001,SS1 Science\n'
         : csvRole === 'parent'
         ? 'full_name,email,login_id,children\nMr Bello,,P-001,HMC/2026/001;HMC/2026/002\n'
         : 'full_name,email\nMrs Adeyemi,adeyemi@example.com\n';
@@ -331,7 +332,7 @@ export default function UsersPage() {
             {role === 'student' && (
               <>
                 <div>
-                  <label className={LABEL} htmlFor="adm">Admission number (their login ID)</label>
+                  <label className={LABEL} htmlFor="adm">Portal ID (their login ID)</label>
                   <input id="adm" value={adm} onChange={(e) => setAdm(e.target.value)} className={INPUT} placeholder="HMC/2026/001" required />
                 </div>
                 <div>
@@ -354,7 +355,7 @@ export default function UsersPage() {
                   <input id="pl" value={parentLogin} onChange={(e) => setParentLogin(e.target.value)} className={INPUT} placeholder="P-001" />
                 </div>
                 <div className="sm:col-span-2">
-                  <label className={LABEL} htmlFor="ch">Children’s admission numbers (separate with ;)</label>
+                  <label className={LABEL} htmlFor="ch">Children’s Portal IDs (separate with ;)</label>
                   <input id="ch" value={children} onChange={(e) => setChildren(e.target.value)} className={INPUT} placeholder="HMC/2026/001;HMC/2026/002" />
                 </div>
               </>

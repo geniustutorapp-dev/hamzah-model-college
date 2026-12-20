@@ -36,11 +36,16 @@ const ROLE_LABEL: Record<Role, string> = {
 
 // Coming-soon sections per role. Replace with real links as each module is built.
 const SECTIONS: Record<Role, string[]> = {
-  super_admin: ['Website content', 'Announcements', 'Users and roles', 'Student records'],
-  admin: ['Website content', 'Announcements', 'Users and roles', 'Student records'],
+  super_admin: ['Website content', 'Announcements', 'Users and roles', 'Passport photos', 'Student records'],
+  admin: ['Website content', 'Announcements', 'Users and roles', 'Passport photos', 'Student records'],
   teacher: ['My classes', 'Assessments', 'Attendance'],
   student: ['My results', 'Timetable', 'CBT practice'],
   parent: ['My child’s results', 'Attendance', 'School fees'],
+};
+
+const LINKS: Record<string, string> = {
+  'Users and roles': '/dashboard/users',
+  'Passport photos': '/dashboard/photos',
 };
 
 export default function DashboardPage() {
@@ -160,7 +165,7 @@ export default function DashboardPage() {
         {status === 'ready' && profile && (
           <>
             <div className="mb-3 h-[3px] w-14" style={{ backgroundColor: GOLD }} />
-                        <h1 className="font-serif text-3xl font-semibold text-slate-900 sm:text-4xl">
+            <h1 className="font-serif text-3xl font-semibold text-slate-900 sm:text-4xl">
               Welcome{profile.full_name ? `, ${profile.full_name}` : ''}
             </h1>
             <p className="mt-2 text-slate-600">
@@ -171,10 +176,10 @@ export default function DashboardPage() {
             <h2 className="mt-12 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {SECTIONS[profile.role].map((name) =>
-                name === 'Users and roles' ? (
+                LINKS[name] ? (
                   <Link
                     key={name}
-                    href="/dashboard/users"
+                    href={LINKS[name]}
                     className={`flex items-center justify-between rounded border-2 bg-white p-5 hover:bg-stone-50 ${FOCUS}`}
                     style={{ borderColor: GOLD }}
                   >

@@ -173,7 +173,10 @@ export default function PhotosPage() {
       const row = rows.find(
         (r) =>
           key &&
-          (normalizeLoginId(r.login_id || '') === key || normalizeLoginId(r.admission_number || '') === key)
+          (
+            normalizeLoginId(r.login_id || '') === key ||
+            normalizeLoginId(r.admission_number || '') === key
+          )
       );
       if (!row) {
         unmatched.push(file.name);
@@ -243,8 +246,8 @@ export default function PhotosPage() {
         <section className="rounded border border-slate-200 bg-white p-5">
           <h2 className="font-serif text-xl font-semibold text-slate-900">Upload many at once</h2>
           <p className="mt-1 text-sm text-slate-600">
-            Name each photo file with the student’s admission number, for example HMC-2026-001.jpg. The
-            slashes in an admission number can be written as dashes.
+            Name each photo file with the student’s Portal ID, for example HMC-2026-001.jpg. The
+            slashes in a Portal ID can be written as dashes.
           </p>
           <label className={`mt-4 inline-flex cursor-pointer items-center gap-2 rounded px-5 py-2.5 text-sm font-semibold text-white focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-amber-500 ${bulkBusy ? 'opacity-60' : ''}`} style={{ backgroundColor: GREEN }}>
             {bulkBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}

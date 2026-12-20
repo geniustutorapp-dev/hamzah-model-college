@@ -107,7 +107,7 @@ const cardBox: React.CSSProperties = {
 function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; kids?: string[] }) {
   const isStudent = r.role === 'student';
   const isParent = r.role === 'parent';
-  const idLabel = isStudent ? 'Admission no.' : isParent ? 'Parent ID' : 'Staff ID';
+  const idLabel = isStudent ? 'Portal ID' : isParent ? 'Parent ID' : 'Staff ID';
   const idValue = r.id_number || r.admission_number || r.login_id || '';
   const label: React.CSSProperties = { fontSize: '5pt', color: '#64748b', lineHeight: 1.2 };
   const value: React.CSSProperties = { fontSize: '8pt', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 };

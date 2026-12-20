@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { randomInt } from 'crypto';
 import { AUTH_DOMAIN, normalizeLoginId } from '@/lib/loginId';
+import { matchClass } from '@/lib/classes';
 
 type Role = 'super_admin' | 'admin' | 'teacher' | 'student' | 'parent';
 const ALL_ROLES: Role[] = ['super_admin', 'admin', 'teacher', 'student', 'parent'];
@@ -97,8 +98,12 @@ export async function POST(req: Request) {
       let loginId = '';
       let authEmail = '';
 
+      let className = (u.class_name || '').trim();
       if (u.role === 'student') {
         if (!adm) throw new Error('Admission number is required for students.');
+        const matched = matchClass(className);
+        if (!matched) throw new Error('Choose a valid class, for example Basic 3, JSS 1 or SS1 Science.');
+        className = matched;
         loginId = adm;
         authEmail = `${normalizeLoginId(adm)}@${AUTH_DOMAIN}`;
       } else if (email) {
@@ -133,7 +138,7 @@ export async function POST(req: Request) {
         role: u.role,
         admission_number: u.role === 'student' ? adm : null,
         login_id: loginId,
-        class_name: (u.class_name || '').trim() || null,
+        class_name: u.role === 'student' ? className : null,
         must_change_password: true,
         is_active: true,
       });

@@ -160,3 +160,41 @@ export default function DashboardPage() {
         {status === 'ready' && profile && (
           <>
             <div className="mb-3 h-[3px] w-14" style={{ backgroundColor: GOLD }} />
+                        <h1 className="font-serif text-3xl font-semibold text-slate-900 sm:text-4xl">
+              Welcome{profile.full_name ? `, ${profile.full_name}` : ''}
+            </h1>
+            <p className="mt-2 text-slate-600">
+              Signed in as {ROLE_LABEL[profile.role]}
+              {profile.login_id || profile.email ? ` (${profile.login_id || profile.email})` : ''}
+            </p>
+
+            <h2 className="mt-12 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {SECTIONS[profile.role].map((name) =>
+                name === 'Users and roles' ? (
+                  <Link
+                    key={name}
+                    href="/dashboard/users"
+                    className={`flex items-center justify-between rounded border-2 bg-white p-5 hover:bg-stone-50 ${FOCUS}`}
+                    style={{ borderColor: GOLD }}
+                  >
+                    <span className="font-medium text-slate-900">{name}</span>
+                    <span className="text-xs font-semibold" style={{ color: GREEN }}>Open</span>
+                  </Link>
+                ) : (
+                  <div
+                    key={name}
+                    className="flex items-center justify-between rounded border border-slate-200 bg-white p-5"
+                  >
+                    <span className="font-medium text-slate-900">{name}</span>
+                    <span className="text-xs text-slate-500">Coming soon</span>
+                  </div>
+                )
+              )}
+            </div>
+          </>
+        )}
+      </main>
+    </div>
+  );
+}

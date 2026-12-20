@@ -3,8 +3,6 @@ import { createClient } from '@supabase/supabase-js';
 import { randomInt } from 'crypto';
 import { AUTH_DOMAIN, normalizeLoginId } from '@/lib/loginId';
 
-export const runtime = 'nodejs';
-
 type Role = 'super_admin' | 'admin' | 'teacher' | 'student' | 'parent';
 const ALL_ROLES: Role[] = ['super_admin', 'admin', 'teacher', 'student', 'parent'];
 const ADMIN_CAN_CREATE: Role[] = ['teacher', 'student', 'parent'];

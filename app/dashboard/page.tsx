@@ -44,6 +44,8 @@ const SECTIONS: Record<Role, string[]> = {
 };
 
 const LINKS: Record<string, string> = {
+  'Website content': '/admin/content',
+  'Announcements': '/admin/announcements',
   'Users and roles': '/dashboard/users',
   'Passport photos': '/dashboard/photos',
   'ID cards': '/dashboard/id-cards',

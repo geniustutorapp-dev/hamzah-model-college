@@ -9,6 +9,7 @@ import { ArrowLeft, GraduationCap, Loader2, Printer, Upload, User } from 'lucide
 import QRCode from 'qrcode';
 import { supabase } from '@/lib/supabase';
 import { CLASSES } from '@/lib/classes';
+import { useSchoolLogo } from '@/lib/SchoolLogo';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -107,6 +108,7 @@ const cardBox: React.CSSProperties = {
 function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; kids?: string[] }) {
   const isStudent = r.role === 'student';
   const isParent = r.role === 'parent';
+  const logo = useSchoolLogo();
   const idLabel = isStudent ? 'Portal ID' : isParent ? 'Parent ID' : 'Staff ID';
   const idValue = r.id_number || r.admission_number || r.login_id || '';
   const label: React.CSSProperties = { fontSize: '5pt', color: '#64748b', lineHeight: 1.2 };
@@ -115,9 +117,13 @@ function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; k
   return (
     <div className="id-card" style={cardBox}>
       <div style={{ background: GREEN, height: '11.5mm', display: 'flex', alignItems: 'center', gap: '2.5mm', padding: '0 3mm' }}>
-        <span style={{ width: '7mm', height: '7mm', borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-          <GraduationCap style={{ width: '4.2mm', height: '4.2mm', color: GREEN }} />
-        </span>
+                {logo ? (
+          <img src={logo} alt="School logo" style={{ width: '9mm', height: '9mm', objectFit: 'contain', flexShrink: 0, background: '#fff', borderRadius: '50%' }} />
+        ) : (
+          <span style={{ width: '7mm', height: '7mm', borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <GraduationCap style={{ width: '4.2mm', height: '4.2mm', color: GREEN }} />
+          </span>
+        )}
         <div style={{ lineHeight: 1.15, minWidth: 0 }}>
           <div className="font-serif" style={{ color: '#fff', fontSize: '9pt', fontWeight: 700 }}>Hamzah Model College</div>
           <div className="font-serif" style={{ color: GOLD, fontSize: '5.5pt', fontStyle: 'italic' }}>Success Here and Hereafter.</div>
@@ -169,9 +175,11 @@ function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; k
 }
 
 function CardBack({ s, signature, stamp }: { s: CardSettings; signature?: string; stamp?: string }) {
+    const logo = useSchoolLogo();
   return (
     <div className="id-card" style={cardBox}>
-      <div style={{ background: GREEN, height: '8mm', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div style={{ background: GREEN, height: '8mm', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2mm' }}>
+        {logo && <img src={logo} alt="School logo" style={{ width: '6mm', height: '6mm', objectFit: 'contain', background: '#fff', borderRadius: '50%' }} />}
         <span className="font-serif" style={{ color: '#fff', fontSize: '8pt', fontWeight: 700 }}>Hamzah Model College</span>
       </div>
       <div style={{ height: '0.8mm', background: GOLD }} />

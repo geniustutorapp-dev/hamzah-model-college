@@ -82,6 +82,7 @@ const ABOUT_FIELDS: Field[] = [
   { key: 'principal_photo_url', label: 'Principal’s photo', kind: 'image', folder: 'people', maxW: 600 },
 ];
 const SETTINGS_FIELDS: Field[] = [
+  { key: 'logo_url', label: 'School logo', kind: 'image', folder: 'brand', maxW: 600, png: true, help: 'A square logo with a see-through background works best. It appears on the login page, the homepage and the ID cards.' },
   { key: 'school_name', label: 'School name', kind: 'text' },
   { key: 'motto', label: 'Motto', kind: 'text' },
   { key: 'address', label: 'Address', kind: 'text' },

@@ -36,20 +36,26 @@ const ROLE_LABEL: Record<Role, string> = {
 
 // Coming-soon sections per role. Replace with real links as each module is built.
 const SECTIONS: Record<Role, string[]> = {
-  super_admin: ['Website content', 'Announcements', 'Users and roles', 'Passport photos', 'ID cards', 'Student records'],
-  admin: ['Website content', 'Announcements', 'Users and roles', 'Passport photos', 'ID cards', 'Student records'],
+  super_admin: ['Website content', 'Announcements', 'Users and roles', 'Passport photos', 'ID cards', 'Attendance', 'Student records'],
+  admin: ['Website content', 'Announcements', 'Users and roles', 'Passport photos', 'ID cards', 'Attendance', 'Student records'],
   teacher: ['My classes', 'Assessments', 'Attendance'],
-  student: ['My results', 'Timetable', 'CBT practice'],
+  student: ['My results', 'Attendance', 'Timetable', 'CBT practice'],
   parent: ['My child’s results', 'Attendance', 'School fees'],
 };
 
 const LINKS: Record<string, string> = {
-  'Website content': '/admin/content',
-  'Announcements': '/admin/announcements',
   'Users and roles': '/dashboard/users',
   'Passport photos': '/dashboard/photos',
   'ID cards': '/dashboard/id-cards',
 };
+
+// Attendance opens a different page depending on who is signed in
+function linkFor(name: string, role: Role): string | undefined {
+  if (name === 'Attendance') {
+    return role === 'student' || role === 'parent' ? '/dashboard/my-attendance' : '/dashboard/attendance';
+  }
+  return LINKS[name];
+}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -179,10 +185,10 @@ export default function DashboardPage() {
             <h2 className="mt-12 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               {SECTIONS[profile.role].map((name) =>
-                LINKS[name] ? (
+                linkFor(name, profile.role) ? (
                   <Link
                     key={name}
-                    href={LINKS[name]}
+                    href={linkFor(name, profile.role) as string}
                     className={`flex items-center justify-between rounded border-2 bg-white p-5 hover:bg-stone-50 ${FOCUS}`}
                     style={{ borderColor: GOLD }}
                   >

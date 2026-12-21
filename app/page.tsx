@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { SchoolMark } from '@/lib/SchoolLogo';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -314,15 +315,7 @@ export default function HomePage() {
       >
         <div className={`${WRAP} flex items-center justify-between gap-3 py-3`}>
           <Link href="/" className={`flex min-w-0 items-center gap-3 ${FOCUS}`}>
-            <span
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ring-2 ring-offset-2"
-              style={{ backgroundColor: green, ['--tw-ring-color' as string]: gold }}
-            >
-              <GraduationCap className="h-5 w-5" />
-            </span>
-            <span className="font-serif text-base font-semibold leading-tight text-slate-900 sm:text-lg">
-              {brand.school_name}
-            </span>
+          <SchoolMark size={44} color={green} />
           </Link>
 
           <nav className="hidden items-center gap-8 text-sm font-medium text-slate-700 lg:flex" aria-label="Main">

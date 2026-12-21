@@ -7,6 +7,7 @@ import { Source_Serif_4, Public_Sans } from 'next/font/google';
 import { Eye, EyeOff, GraduationCap, Loader2, Lock, User } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { toAuthEmail } from '@/lib/loginId';
+import { SchoolMark } from '@/lib/SchoolLogo';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -88,12 +89,7 @@ export default function LoginPage() {
       {/* Top-left school mark */}
       <header className="mx-auto w-full max-w-5xl px-5 pt-6 sm:px-8">
         <Link href="/" className={`inline-flex items-center gap-3 ${FOCUS}`}>
-          <span
-            className="flex h-9 w-9 items-center justify-center rounded-full text-white"
-            style={{ backgroundColor: GREEN }}
-          >
-            <GraduationCap className="h-4 w-4" />
-          </span>
+          <SchoolMark size={44} color={GREEN} />
           <span className="font-serif text-sm font-semibold leading-tight text-slate-900">
             Hamzah Model College
           </span>

@@ -47,6 +47,9 @@ const LINKS: Record<string, string> = {
   'Users and roles': '/dashboard/users',
   'Passport photos': '/dashboard/photos',
   'ID cards': '/dashboard/id-cards',
+  'Website content': '/dashboard/website',
+  Announcements: '/dashboard/website?tab=news',
+};
 };
 
 // Attendance opens a different page depending on who is signed in

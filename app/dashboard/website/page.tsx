@@ -30,6 +30,7 @@ interface Field {
   help?: string;
   folder?: string;
   maxW?: number;
+  png?: boolean;
   showIf?: (v: Rec) => boolean;
 }
 interface Order {
@@ -137,12 +138,44 @@ function toJpegBlob(file: File, maxW: number): Promise<Blob> {
   });
 }
 
-async function uploadImage(file: File, folder: string, maxW: number): Promise<string> {
-  const blob = await toJpegBlob(file, maxW);
-  const name = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+// Keeps see-through backgrounds, which a logo needs
+function toPngBlob(file: File, maxW: number): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxW / img.width);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('Could not process the image.');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        canvas.toBlob(
+          (b) => (b ? resolve(b) : reject(new Error('Could not process the image.'))),
+          'image/png'
+        );
+      } catch (e) {
+        reject(e);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new Error('This file is not a valid image.'));
+    };
+    img.src = url;
+  });
+}
+
+async function uploadImage(file: File, folder: string, maxW: number, png = false): Promise<string> {
+  const blob = png ? await toPngBlob(file, maxW) : await toJpegBlob(file, maxW);
+  const name = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${png ? 'png' : 'jpg'}`;
   const { error } = await supabase.storage
     .from(BUCKET)
-    .upload(name, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    .upload(name, blob, { contentType: png ? 'image/png' : 'image/jpeg', cacheControl: '31536000' });
   if (error) throw new Error(error.message);
   return supabase.storage.from(BUCKET).getPublicUrl(name).data.publicUrl;
 }
@@ -156,7 +189,7 @@ function ImageInput({ f, value, onChange }: { f: Field; value: string | null; on
     setBusy(true);
     setErr('');
     try {
-      onChange(await uploadImage(file, f.folder || 'misc', f.maxW || 1600));
+    onChange(await uploadImage(file, f.folder || 'misc', f.maxW || 1600, !!f.png));
     } catch (e: any) {
       setErr(e?.message || 'Upload failed.');
     }

@@ -32,7 +32,7 @@ const CHIP: Record<Status, string> = {
   late: 'bg-amber-100 text-amber-900',
   absent: 'bg-red-100 text-red-800',
 };
-const WORD: Record<Status, string> = { present: 'Present', late: 'Late', absent: 'Absent' };
+const WORD: Record<Status, string> = { present: 'Present', late: 'Present, late', absent: 'Absent' };
 
 const formatDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -92,10 +92,11 @@ export default function MyAttendancePage() {
   }, [router]);
 
   const mine = useMemo(() => recs.filter((r) => r.student_id === active), [recs, active]);
-  const present = mine.filter((r) => r.status === 'present').length;
+  // A late arrival still counts as present
+  const present = mine.filter((r) => r.status === 'present' || r.status === 'late').length;
   const late = mine.filter((r) => r.status === 'late').length;
   const absent = mine.filter((r) => r.status === 'absent').length;
-  const rate = mine.length ? Math.round(((present + late) / mine.length) * 100) : null;
+  const rate = mine.length ? Math.round((present / mine.length) * 100) : null;
   const child = children.find((c) => c.id === active);
 
   if (loading) {
@@ -124,7 +125,9 @@ export default function MyAttendancePage() {
       <main className="mx-auto max-w-3xl space-y-8 px-5 py-10 sm:px-8">
         <div>
           <h1 className="font-serif text-3xl font-semibold text-slate-900">Attendance</h1>
-          <p className="mt-2 text-slate-600">The last 120 days. Only days the school recorded appear here.</p>
+          <p className="mt-2 text-slate-600">
+            The last 120 days. Only days the school recorded appear here. Late arrivals count as present.
+          </p>
         </div>
 
         {children.length === 0 && (
@@ -163,7 +166,7 @@ export default function MyAttendancePage() {
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
               {[
                 ['Present', present],
-                ['Late', late],
+                ['Late arrivals', late],
                 ['Absent', absent],
                 ['Attendance', rate === null ? 'None yet' : `${rate}%`],
               ].map(([label, value]) => (

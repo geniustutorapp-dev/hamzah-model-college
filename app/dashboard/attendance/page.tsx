@@ -38,6 +38,8 @@ const STATUS_STYLE: Record<Status, { on: string; label: string }> = {
 };
 
 const todayLagos = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Lagos' });
+const nowLagos = () =>
+  new Date().toLocaleTimeString('en-GB', { timeZone: 'Africa/Lagos', hour: '2-digit', minute: '2-digit', hour12: false });
 const formatDay = (d: string) =>
   d
     ? new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', {
@@ -62,6 +64,7 @@ export default function AttendancePage() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [notice, setNotice] = useState('');
+  const [lateAfter, setLateAfter] = useState('');
 
   // scanner
   const [scanning, setScanning] = useState(false);
@@ -76,10 +79,29 @@ export default function AttendancePage() {
   const meRef = useRef('');
   const handleRef = useRef<(code: string, method: 'qr' | 'manual') => void>(() => {});
   const keyRef = useRef(0);
+  const lateRef = useRef('');
 
+  lateRef.current = lateAfter;
   dateRef.current = date;
   clsRef.current = cls;
   meRef.current = meId;
+
+  useEffect(() => {
+    try {
+      setLateAfter(localStorage.getItem('hmc_late_after') || '');
+    } catch {
+      // storage unavailable
+    }
+  }, []);
+
+  function changeLateAfter(v: string) {
+    setLateAfter(v);
+    try {
+      localStorage.setItem('hmc_late_after', v);
+    } catch {
+      // storage unavailable
+    }
+  }
 
   useEffect(() => {
     (async () => {
@@ -155,6 +177,22 @@ export default function AttendancePage() {
     });
   }
 
+  const isPresent = (id: string) => marks[id] === 'present' || marks[id] === 'late';
+
+  function togglePresent(id: string) {
+    setMarks((prev) => {
+      const next = { ...prev };
+      if (next[id] === 'present' || next[id] === 'late') delete next[id];
+      else next[id] = 'present';
+      return next;
+    });
+  }
+
+  // Late is still present, just labelled late
+  function toggleLate(id: string) {
+    setMarks((prev) => ({ ...prev, [id]: prev[id] === 'late' ? 'present' : 'late' }));
+  }
+
   function markUnmarkedPresent() {
     setMarks((prev) => {
       const next = { ...prev };
@@ -225,12 +263,25 @@ export default function AttendancePage() {
       log(false, `Not recognised: ${code}`);
       return;
     }
+    const { data: ex } = await supabase
+      .from('attendance')
+      .select('status')
+      .eq('student_id', s.id)
+      .eq('date', day)
+      .maybeSingle();
+    if (ex && (ex.status === 'present' || ex.status === 'late')) {
+      log(true, `${s.full_name || code} was already marked ${ex.status === 'late' ? 'present (late)' : 'present'}`);
+      return;
+    }
+    const cutoff = lateRef.current;
+    const late = !!cutoff && day === todayLagos() && nowLagos() > cutoff;
+    const status: Status = late ? 'late' : 'present';
     const { error } = await supabase.from('attendance').upsert(
       {
         student_id: s.id,
         class_name: s.class_name,
         date: day,
-        status: 'present',
+        status,
         marked_by: meRef.current,
         method,
       },
@@ -241,9 +292,9 @@ export default function AttendancePage() {
       return;
     }
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(60);
-    log(true, `${s.full_name || code}${s.class_name ? ` (${s.class_name})` : ''} marked present`);
+    log(true, `${s.full_name || code}${s.class_name ? ` (${s.class_name})` : ''} marked present${late ? ' (late)' : ''}`);
     if (s.class_name === clsRef.current) {
-      setMarks((prev) => ({ ...prev, [s.id]: 'present' }));
+      setMarks((prev) => ({ ...prev, [s.id]: status }));
       setMethods((prev) => ({ ...prev, [s.id]: method }));
     }
   }
@@ -353,6 +404,14 @@ export default function AttendancePage() {
             Hold the card’s QR code in front of the camera. Each student scanned is marked present for the date above.
           </p>
 
+          <div className="mt-4 max-w-xs">
+            <label className={LABEL} htmlFor="late">Mark scans as late after (optional)</label>
+            <input id="late" type="time" value={lateAfter} onChange={(e) => changeLateAfter(e.target.value)} className={INPUT} />
+            <p className="mt-1 text-xs text-slate-500">
+              For example 08:00. Anyone scanned after this time today is marked present and labelled late. Leave it empty to switch this off.
+            </p>
+          </div>
+
           {scanError && <p role="alert" className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{scanError}</p>}
 
           {scanning ? (
@@ -410,7 +469,7 @@ export default function AttendancePage() {
           {cls && !loadingList && students.length > 0 && (
             <>
               <p className="mt-2 text-sm text-slate-600">
-                Present {count('present')}, late {count('late')}, absent {count('absent')}, not marked {unmarked}
+                Present {count('present') + count('late')} (including {count('late')} late), absent {count('absent')}, not marked {unmarked}
               </p>
               <div className="mt-3 flex flex-wrap gap-3">
                 <button type="button" onClick={markUnmarkedPresent} className={`rounded border border-slate-300 px-4 py-2.5 text-sm font-medium hover:bg-slate-100 ${FOCUS}`}>
@@ -429,19 +488,36 @@ export default function AttendancePage() {
                       <p className="text-xs text-slate-500">{s.admission_number}</p>
                     </div>
                     <div className="flex gap-2" role="group" aria-label={`Attendance for ${s.full_name || 'student'}`}>
-                      {(['present', 'late', 'absent'] as Status[]).map((st) => (
-                        <button
-                          key={st}
-                          type="button"
-                          aria-pressed={marks[s.id] === st}
-                          onClick={() => setMark(s.id, st)}
-                          className={`rounded border px-3 py-2 text-xs font-semibold ${
-                            marks[s.id] === st ? STATUS_STYLE[st].on : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
-                          } ${FOCUS}`}
-                        >
-                          {STATUS_STYLE[st].label}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        aria-pressed={isPresent(s.id)}
+                        onClick={() => togglePresent(s.id)}
+                        className={`rounded border px-3 py-2 text-xs font-semibold ${
+                          isPresent(s.id) ? STATUS_STYLE.present.on : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                        } ${FOCUS}`}
+                      >
+                        Present
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={marks[s.id] === 'late'}
+                        onClick={() => toggleLate(s.id)}
+                        className={`rounded border px-3 py-2 text-xs font-semibold ${
+                          marks[s.id] === 'late' ? STATUS_STYLE.late.on : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                        } ${FOCUS}`}
+                      >
+                        Late
+                      </button>
+                      <button
+                        type="button"
+                        aria-pressed={marks[s.id] === 'absent'}
+                        onClick={() => setMark(s.id, 'absent')}
+                        className={`rounded border px-3 py-2 text-xs font-semibold ${
+                          marks[s.id] === 'absent' ? STATUS_STYLE.absent.on : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                        } ${FOCUS}`}
+                      >
+                        Absent
+                      </button>
                     </div>
                   </li>
                 ))}

@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
 import { GraduationCap, Loader2, LogOut } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { SchoolMark } from '@/lib/SchoolLogo';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -122,12 +123,7 @@ export default function DashboardPage() {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
           <Link href="/" className={`flex items-center gap-3 ${FOCUS}`}>
-            <span
-              className="flex h-10 w-10 items-center justify-center rounded-full text-white"
-              style={{ backgroundColor: GREEN }}
-            >
-              <GraduationCap className="h-5 w-5" />
-            </span>
+            <SchoolMark size={40} color={GREEN} />
             <span className="font-serif font-semibold text-slate-900">Hamzah Model College</span>
           </Link>
           <button

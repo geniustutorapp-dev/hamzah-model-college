@@ -50,7 +50,6 @@ const LINKS: Record<string, string> = {
   'Website content': '/dashboard/website',
   Announcements: '/dashboard/website?tab=news',
 };
-};
 
 // Attendance opens a different page depending on who is signed in
 function linkFor(name: string, role: Role): string | undefined {

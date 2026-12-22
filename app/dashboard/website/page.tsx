@@ -88,6 +88,7 @@ const SETTINGS_FIELDS: Field[] = [
   { key: 'address', label: 'Address', kind: 'text' },
   { key: 'primary_color', label: 'Main colour', kind: 'color' },
   { key: 'secondary_color', label: 'Accent colour', kind: 'color' },
+    { key: 'head_title', label: 'Title of the head of school', kind: 'select', options: [['Principal', 'Principal'], ['Proprietor', 'Proprietor'], ['Proprietress', 'Proprietress'], ['Director', 'Director']] },
 ];
 
 const NEWS_ORDER: Order[] = [{ col: 'created_at', asc: false }];

@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
 import { Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { SchoolMark } from '@/lib/SchoolLogo';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -53,6 +54,9 @@ export default function ChangePasswordPage() {
       <style>{`.font-serif{font-family:var(--font-serif),Georgia,serif}`}</style>
       <form onSubmit={submit} className="w-full max-w-sm space-y-5">
         <div>
+          <div className="mb-4">
+            <SchoolMark size={56} color={GREEN} />
+          </div>
           <h1 className="font-serif text-3xl font-semibold text-slate-900">Choose a new password</h1>
           <p className="mt-2 text-slate-600">
             You signed in with a temporary password. Set your own before you continue.

@@ -380,6 +380,9 @@ export default function HomePage() {
               key={s.id}
               src={s.image_url}
               alt=""
+                            onError={(e) => {
+                e.currentTarget.style.display = 'none';
+              }}
               className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 motion-reduce:transition-none ${
                 i === current ? 'opacity-100' : 'opacity-0'
               }`}

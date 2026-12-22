@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
-import { Eye, EyeOff, GraduationCap, Loader2, Lock, User } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { toAuthEmail } from '@/lib/loginId';
 import { SchoolMark } from '@/lib/SchoolLogo';
@@ -13,7 +13,8 @@ const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', dis
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 const GREEN = '#14532d';
-const GOLD = '#c9a227';
+const DARK = '#0c3b21';
+const LINK = '#a16207';
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
 
@@ -77,114 +78,111 @@ export default function LoginPage() {
     }
   }
 
-  const field = `w-full rounded-lg border border-slate-200 bg-white py-3 pl-10 text-slate-900 placeholder:text-slate-400 ${FOCUS}`;
+  const field = `w-full rounded border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 ${FOCUS}`;
 
   return (
     <div
-      className={`${serif.variable} ${sans.variable} flex min-h-screen flex-col bg-white`}
-      style={{ fontFamily: 'var(--font-sans), system-ui, sans-serif' }}
+      className={`${serif.variable} ${sans.variable} flex min-h-screen flex-col items-center justify-center px-4 py-10`}
+      style={{ backgroundColor: DARK, fontFamily: 'var(--font-sans), system-ui, sans-serif' }}
     >
       <style>{`.font-serif{font-family:var(--font-serif),Georgia,serif}`}</style>
 
-      {/* Top-left school mark */}
-      <header className="mx-auto w-full max-w-5xl px-5 pt-6 sm:px-8">
-        <Link href="/" className={`inline-flex items-center gap-3 ${FOCUS}`}>
-          <SchoolMark size={44} color={GREEN} />
-          <span className="font-serif text-sm font-semibold leading-tight text-slate-900">
+      <main className="w-full max-w-md bg-white p-6 shadow-xl sm:p-8">
+        <div className="flex flex-col items-center text-center">
+          <SchoolMark size={72} color={GREEN} />
+          <p className="font-serif mt-3 text-2xl font-bold" style={{ color: GREEN }}>
             Hamzah Model College
-          </span>
-        </Link>
-      </header>
+          </p>
+          <p className="text-sm text-slate-500">School Portal</p>
+        </div>
 
-      {/* Centered form */}
-      <main className="flex flex-1 items-center justify-center px-5 py-10">
-        <div className="w-full max-w-md">
-          <div className="mb-4 h-[3px] w-12" style={{ backgroundColor: GOLD }} />
-          <h1 className="font-serif text-3xl font-bold text-slate-900">Sign in</h1>
-          <p className="mt-1.5 text-sm text-slate-500">
-            Students: use your Portal ID. Staff and parents: use your email or login ID.
+        <h1 className="mt-6 text-center text-base font-semibold text-slate-800">Sign in to your account</h1>
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+          <div>
+            <label htmlFor="identifier" className="mb-1.5 block text-sm font-medium text-slate-800">
+              Portal ID or email <span className="text-red-600">*</span>
+            </label>
+            <input
+              id="identifier"
+              type="text"
+              autoComplete="username"
+              autoCapitalize="none"
+              spellCheck={false}
+              required
+              placeholder="Enter your Portal ID or email"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              className={field}
+            />
+          </div>
+
+          <div>
+            <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-800">
+              Password <span className="text-red-600">*</span>
+            </label>
+            <div className="relative">
+              <input
+                id="password"
+                type={show ? 'text' : 'password'}
+                autoComplete="current-password"
+                required
+                placeholder="Enter your password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={`${field} pr-11`}
+              />
+              <button
+                type="button"
+                onClick={() => setShow(!show)}
+                aria-label={show ? 'Hide password' : 'Show password'}
+                className={`absolute inset-y-0 right-0 px-3 text-slate-500 hover:text-slate-800 ${FOCUS}`}
+              >
+                {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          <p className="text-right text-sm">
+            <span className="text-slate-500">Forgot password? </span>
+            <span className="font-medium" style={{ color: LINK }}>
+              Contact the school office
+            </span>
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
-            <div>
-              <label htmlFor="identifier" className="mb-1.5 block text-sm font-medium text-slate-800">
-                Portal ID or email
-              </label>
-              <div className="relative">
-                <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="identifier"
-                  type="text"
-                  autoComplete="username"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  required
-                  placeholder="e.g. HMC/2026/001"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  className={`${field} pr-3.5`}
-                />
-              </div>
-            </div>
+          {error && (
+            <p role="alert" className="rounded border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800">
+              {error}
+            </p>
+          )}
 
-            <div>
-              <label htmlFor="password" className="mb-1.5 block text-sm font-medium text-slate-800">
-                Password
-              </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                <input
-                  id="password"
-                  type={show ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  required
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className={`${field} pr-12`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShow(!show)}
-                  aria-label={show ? 'Hide password' : 'Show password'}
-                  className={`absolute inset-y-0 right-0 px-3.5 text-slate-500 hover:text-slate-800 ${FOCUS}`}
-                >
-                  {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                </button>
-              </div>
-              <p className="mt-2 text-right text-xs text-slate-500">
-                Forgot password?{' '}
-                <span className="font-semibold" style={{ color: GREEN }}>
-                  Contact the school office
-                </span>
-              </p>
-            </div>
+          <button
+            type="submit"
+            disabled={loading || !identifier || !password}
+            className={`flex w-full items-center justify-center gap-2 rounded px-5 py-3 text-sm font-semibold text-white disabled:opacity-60 ${FOCUS}`}
+            style={{ backgroundColor: GREEN }}
+          >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+            {loading ? 'Signing in' : 'Sign in'}
+          </button>
+        </form>
 
-            {error && (
-              <p
-                role="alert"
-                className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-800"
-              >
-                {error}
-              </p>
-            )}
-
-            <button
-              type="submit"
-              disabled={loading || !identifier || !password}
-              className={`flex w-full items-center justify-center gap-2 rounded-lg px-5 py-3.5 text-sm font-semibold text-white disabled:opacity-60 ${FOCUS}`}
-              style={{ backgroundColor: GREEN }}
-            >
-              {loading && <Loader2 className="h-4 w-4 animate-spin" />}
-              {loading ? 'Signing in' : 'Login'}
-            </button>
-          </form>
-        </div>
+        <p className="mt-5 text-center text-sm text-slate-600">
+          Don’t have an account yet?{' '}
+          <span className="font-medium" style={{ color: LINK }}>
+            Contact the school office
+          </span>
+        </p>
       </main>
 
-      <footer className="px-5 pb-6 text-center text-xs text-slate-400">
-        © {year} Hamzah Model College
-      </footer>
+      <Link
+        href="/"
+        className={`mt-6 inline-flex items-center gap-2 text-sm text-white/90 hover:text-white ${FOCUS}`}
+      >
+        <ArrowLeft className="h-4 w-4" /> Back to school website
+      </Link>
+
+      <p className="mt-8 text-xs text-white/60">© {year} Hamzah Model College</p>
     </div>
   );
 }

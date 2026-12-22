@@ -190,7 +190,7 @@ function ImageInput({ f, value, onChange }: { f: Field; value: string | null; on
     setBusy(true);
     setErr('');
     try {
-    onChange(await uploadImage(file, f.folder || 'misc', f.maxW || 1600, !!f.png));
+      onChange(await uploadImage(file, f.folder || 'misc', f.maxW || 1600, !!f.png));
     } catch (e: any) {
       setErr(e?.message || 'Upload failed.');
     }

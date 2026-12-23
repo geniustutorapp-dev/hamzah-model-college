@@ -383,7 +383,11 @@ export default function AttendancePage() {
 
         {msg && <p role="alert" className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{msg}</p>}
         {notice && <p role="status" className="rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">{notice}</p>}
-
+               {classes.length === 0 && (
+          <p className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            No classes with students were found for your account. If you are a teacher, ask the school office to assign your classes.
+          </p>
+        )}
         <section className="grid gap-4 rounded border border-slate-200 bg-white p-5 sm:grid-cols-2">
           <div>
             <label className={LABEL} htmlFor="day">Date</label>

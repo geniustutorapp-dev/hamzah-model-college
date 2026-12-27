@@ -83,19 +83,19 @@ function clean(raw: any[]): Clean[] {
     let options: Opt[] | null = null;
     let correct = '';
     if (kind === 'mcq') {
-      options = (Array.isArray(r.options) ? r.options : [])
+      const list: Opt[] = (Array.isArray(r.options) ? r.options : [])
         .map((o: any) => ({
           label: String(o?.label ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, ''),
           text: String(o?.text ?? '').trim(),
         }))
         .filter((o: Opt) => o.label && o.text);
-      if (options.length < 2) {
+      if (list.length < 2) {
         kind = 'theory';
-        options = null;
         notes.push('Options could not be read, so this was saved as a theory question.');
       } else {
+        options = list;
         correct = String(r.correct ?? '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-        if (!options.some((o) => o.label === correct)) {
+        if (!list.some((o) => o.label === correct)) {
           correct = '';
           notes.push('The correct option is missing. Please choose it.');
         }

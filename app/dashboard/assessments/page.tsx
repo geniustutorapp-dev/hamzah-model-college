@@ -4,15 +4,17 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
-import { ArrowLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, Loader2, Upload } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { CLASSES } from '@/lib/classes';
+import { runExtract } from '@/lib/extractQuestions';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 const GREEN = '#14532d';
 const GOLD = '#c9a227';
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
 const INPUT = `w-full rounded border border-slate-300 bg-white px-3 py-2.5 text-slate-900 ${FOCUS}`;
@@ -20,6 +22,7 @@ const LABEL = 'mb-1.5 block text-sm font-medium text-slate-800';
 const BTN = `inline-flex items-center gap-2 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 ${FOCUS}`;
 
 type Kind = 'assignment' | 'test' | 'exam';
+type How = 'paper' | 'ai' | 'manual';
 const KIND_LABEL: Record<Kind, string> = { assignment: 'Assignment', test: 'Test', exam: 'Examination' };
 
 interface Subject {
@@ -43,6 +46,8 @@ interface Assessment {
   duration_minutes: number;
   opens_at: string;
   closes_at: string;
+  mode: 'paper' | 'cbt';
+  results_released: boolean;
 }
 interface Form {
   class_name: string;
@@ -54,6 +59,7 @@ interface Form {
   duration_minutes: string;
   opens_at: string;
   closes_at: string;
+  how: How;
 }
 interface Counts {
   started: number;
@@ -68,6 +74,10 @@ function randomCode(len = 6) {
   return Array.from(a, (n) => ALPHABET[n % ALPHABET.length]).join('');
 }
 
+const extOf = (name: string) => {
+  const n = name.toLowerCase();
+  return n.endsWith('.pdf') ? 'pdf' : n.endsWith('.docx') ? 'docx' : '';
+};
 const pad = (n: number) => String(n).padStart(2, '0');
 const toLocalInput = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
@@ -80,6 +90,12 @@ const fmt = (iso: string) =>
     hour: '2-digit',
     minute: '2-digit',
   });
+
+const HOW_HELP: Record<How, string> = {
+  paper: 'Students open your file on screen, then type or upload their answers. You mark them by hand.',
+  ai: 'Include the answers in your file. The AI reads it and makes the questions, then you check them before students see them. Marked automatically.',
+  manual: 'You type the questions and answers yourself on the next screen. Marked automatically. A file is optional.',
+};
 
 function AssessmentForm({
   initial,
@@ -110,6 +126,7 @@ function AssessmentForm({
         duration_minutes: String(initial.duration_minutes),
         opens_at: toLocalInput(new Date(initial.opens_at)),
         closes_at: toLocalInput(new Date(initial.closes_at)),
+        how: initial.mode === 'cbt' ? (initial.pdf_path ? 'ai' : 'manual') : 'paper',
       };
     }
     const now = new Date();
@@ -123,6 +140,7 @@ function AssessmentForm({
       duration_minutes: '40',
       opens_at: toLocalInput(now),
       closes_at: toLocalInput(new Date(now.getTime() + 24 * 3600 * 1000)),
+      how: 'ai',
     };
   });
   const [file, setFile] = useState<File | null>(null);
@@ -150,14 +168,18 @@ function AssessmentForm({
     if (!(Number(f.duration_minutes) > 0)) return setErr('Time allowed must be more than 0 minutes.');
     if (!f.opens_at || !f.closes_at) return setErr('Set when it opens and closes.');
     if (new Date(f.closes_at) <= new Date(f.opens_at)) return setErr('It must close after it opens.');
-    if (!initial && !file) return setErr('Upload the question paper as a PDF.');
+    if (!initial && f.how !== 'manual' && !file) return setErr('Choose the question paper (a PDF or Word file).');
     if (file) {
-      if (!file.name.toLowerCase().endsWith('.pdf')) return setErr('The question paper must be a PDF file.');
-      if (file.size > 10 * 1024 * 1024) return setErr('The PDF is larger than 10 MB. Compress it and try again.');
+      const n = file.name.toLowerCase();
+      if (n.endsWith('.doc')) return setErr('Old Word files (.doc) cannot be read. Open it in Word and save it as .docx.');
+      if (!extOf(file.name)) return setErr('The question paper must be a PDF or a .docx Word file.');
+      if (file.size > 10 * 1024 * 1024) return setErr('The file is larger than 10 MB. Compress it and try again.');
     }
     setErr('');
     onSave(f, file);
   }
+
+  const showFile = f.how !== 'manual' || !!initial?.pdf_path || !!file;
 
   return (
     <form onSubmit={submit} className="space-y-4 rounded border-2 bg-white p-5" style={{ borderColor: GOLD }}>
@@ -194,10 +216,37 @@ function AssessmentForm({
       </div>
 
       <div>
-        <label className={LABEL} htmlFor="pdf">Question paper (PDF){initial ? ' (leave empty to keep the current one)' : ''}</label>
-        <input id="pdf" type="file" accept="application/pdf,.pdf" onChange={(e) => setFile(e.target.files?.[0] || null)} className="block text-sm" />
-        <p className="mt-1 text-xs text-slate-500">Up to 10 MB. Students can open it only after entering the code.</p>
+        <label className={LABEL} htmlFor="how">How will students take it?</label>
+        <select id="how" value={f.how} onChange={(e) => set('how', e.target.value)} className={INPUT}>
+          <option value="ai">CBT on screen, AI makes the questions from my file</option>
+          <option value="manual">CBT on screen, I type the questions myself</option>
+          <option value="paper">Students read my file and write their answers</option>
+        </select>
+        <p className="mt-1 text-xs text-slate-500">{HOW_HELP[f.how]}</p>
       </div>
+
+      {showFile && (
+        <div>
+          <p className={LABEL}>
+            Question paper{f.how === 'manual' ? ' (optional)' : ''}
+            {initial?.pdf_path ? ' (leave empty to keep the current file)' : ''}
+          </p>
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="inline-flex cursor-pointer items-center gap-2 rounded border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium hover:bg-slate-100 focus-within:outline focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-amber-500">
+              <Upload className="h-4 w-4" />
+              {file ? 'Change file' : 'Choose PDF or Word file'}
+              <input
+                type="file"
+                className="sr-only"
+                accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+              />
+            </label>
+            <span className="text-sm text-slate-600">{file ? file.name : initial?.pdf_path ? 'Current file kept' : 'No file chosen'}</span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500">PDF or Word (.docx), up to 10 MB.</p>
+        </div>
+      )}
 
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
@@ -250,41 +299,46 @@ export default function AssessmentsPage() {
   const [list, setList] = useState<Assessment[]>([]);
   const [codes, setCodes] = useState<Record<string, string>>({});
   const [counts, setCounts] = useState<Record<string, Counts>>({});
+  const [qCounts, setQCounts] = useState<Record<string, number>>({});
   const [editing, setEditing] = useState<Assessment | 'new' | null>(null);
   const [saving, setSaving] = useState(false);
+  const [working, setWorking] = useState('');
   const [msg, setMsg] = useState('');
   const [notice, setNotice] = useState('');
 
-  const refresh = useCallback(
-    async (uid: string, admin: boolean) => {
-      const [s, a, c, t] = await Promise.all([
-        supabase.from('school_subjects').select('id, name').order('name'),
-        supabase.from('assessments').select('*').order('opens_at', { ascending: false }).limit(200),
-        supabase.from('assessment_codes').select('assessment_id, code'),
-        supabase.from('assessment_attempts').select('assessment_id, submitted_at, marked_at').limit(8000),
-      ]);
-      setSubjects((s.data as Subject[]) || []);
-      setList((a.data as Assessment[]) || []);
-      const cm: Record<string, string> = {};
-      (c.data || []).forEach((r: any) => {
-        cm[r.assessment_id] = r.code;
-      });
-      setCodes(cm);
-      const counts2: Record<string, Counts> = {};
-      (t.data || []).forEach((r: any) => {
-        const x = (counts2[r.assessment_id] ||= { started: 0, submitted: 0, marked: 0 });
-        x.started++;
-        if (r.submitted_at) x.submitted++;
-        if (r.marked_at) x.marked++;
-      });
-      setCounts(counts2);
-      if (!admin) {
-        const { data: p } = await supabase.from('teaching_assignments').select('class_name, subject_id').eq('teacher_id', uid);
-        setPairs((p as Pair[]) || []);
-      }
-    },
-    []
-  );
+  const refresh = useCallback(async (uid: string, admin: boolean) => {
+    const [s, a, c, t, q] = await Promise.all([
+      supabase.from('school_subjects').select('id, name').order('name'),
+      supabase.from('assessments').select('*').order('opens_at', { ascending: false }).limit(200),
+      supabase.from('assessment_codes').select('assessment_id, code'),
+      supabase.from('assessment_attempts').select('assessment_id, submitted_at, marked_at').limit(8000),
+      supabase.from('assessment_questions').select('assessment_id').limit(20000),
+    ]);
+    setSubjects((s.data as Subject[]) || []);
+    setList((a.data as Assessment[]) || []);
+    const cm: Record<string, string> = {};
+    (c.data || []).forEach((r: any) => {
+      cm[r.assessment_id] = r.code;
+    });
+    setCodes(cm);
+    const counts2: Record<string, Counts> = {};
+    (t.data || []).forEach((r: any) => {
+      const x = (counts2[r.assessment_id] ||= { started: 0, submitted: 0, marked: 0 });
+      x.started++;
+      if (r.submitted_at) x.submitted++;
+      if (r.marked_at) x.marked++;
+    });
+    setCounts(counts2);
+    const qm: Record<string, number> = {};
+    (q.data || []).forEach((r: any) => {
+      qm[r.assessment_id] = (qm[r.assessment_id] || 0) + 1;
+    });
+    setQCounts(qm);
+    if (!admin) {
+      const { data: p } = await supabase.from('teaching_assignments').select('class_name, subject_id').eq('teacher_id', uid);
+      setPairs((p as Pair[]) || []);
+    }
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -321,6 +375,7 @@ export default function AssessmentsPage() {
     setSaving(true);
     setMsg('');
     setNotice('');
+    const isNew = editing === 'new';
     const row = {
       class_name: f.class_name,
       subject_id: f.subject_id,
@@ -331,37 +386,62 @@ export default function AssessmentsPage() {
       duration_minutes: Number(f.duration_minutes),
       opens_at: new Date(f.opens_at).toISOString(),
       closes_at: new Date(f.closes_at).toISOString(),
+      mode: f.how === 'paper' ? 'paper' : 'cbt',
     };
     try {
-      if (editing === 'new') {
+      let id: string;
+      if (isNew) {
         const { data, error } = await supabase.from('assessments').insert({ ...row, teacher_id: meId }).select('id').single();
         if (error || !data) throw new Error(error?.message || 'Could not save.');
-        const id = data.id as string;
-        const path = `${id}/questions.pdf`;
-        const up = await supabase.storage.from('assessments').upload(path, file as File, { contentType: 'application/pdf', upsert: true });
-        if (up.error) {
-          await supabase.from('assessments').delete().eq('id', id);
-          throw new Error(`The PDF could not be uploaded: ${up.error.message}`);
-        }
-        await supabase.from('assessments').update({ pdf_path: path }).eq('id', id);
-        const code = await makeCode(id);
-        setNotice(code ? `Created. Give this code to the class: ${code}` : 'Created, but the code could not be made. Tap New code on it.');
-      } else if (editing) {
-        const { error } = await supabase.from('assessments').update(row).eq('id', editing.id);
+        id = data.id as string;
+      } else {
+        id = (editing as Assessment).id;
+        const { error } = await supabase.from('assessments').update(row).eq('id', id);
         if (error) throw new Error(error.message);
-        if (file) {
-          const path = `${editing.id}/questions.pdf`;
-          const up = await supabase.storage.from('assessments').upload(path, file, { contentType: 'application/pdf', upsert: true });
-          if (up.error) throw new Error(`The PDF could not be uploaded: ${up.error.message}`);
-          await supabase.from('assessments').update({ pdf_path: path }).eq('id', editing.id);
-        }
-        setNotice('Saved.');
       }
+
+      if (file) {
+        const ext = extOf(file.name);
+        const path = `${id}/questions.${ext}`;
+        const old = !isNew ? (editing as Assessment).pdf_path : null;
+        const up = await supabase.storage
+          .from('assessments')
+          .upload(path, file, { contentType: ext === 'pdf' ? 'application/pdf' : DOCX, upsert: true });
+        if (up.error) {
+          if (isNew) await supabase.from('assessments').delete().eq('id', id);
+          throw new Error(`The file could not be uploaded: ${up.error.message}`);
+        }
+        if (old && old !== path) await supabase.storage.from('assessments').remove([old]);
+        await supabase.from('assessments').update({ pdf_path: path }).eq('id', id);
+      }
+
+      let line = isNew ? '' : 'Saved.';
+      if (isNew) {
+        const code = await makeCode(id);
+        line = code ? `Created. Give this code to the class: ${code}.` : 'Created, but the code could not be made. Use New code on it.';
+      }
+
+      if (f.how === 'ai' && file) {
+        setWorking('Reading the paper with AI. This can take a minute, so please keep this page open.');
+        const r = await runExtract(id);
+        line += r.ok
+          ? ` The AI found ${r.count} questions. Please check them.`
+          : ` The AI could not read the paper (${r.message}). You can add the questions by hand below.`;
+      }
+
+      if (f.how !== 'paper' && (isNew || (f.how === 'ai' && file))) {
+        sessionStorage.setItem('hmc_notice', line);
+        router.push(`/dashboard/assessments/questions?id=${id}`);
+        return;
+      }
+
+      setNotice(line);
       setEditing(null);
       await refresh(meId, isAdmin);
     } catch (e: any) {
       setMsg(e?.message || 'Could not save.');
     }
+    setWorking('');
     setSaving(false);
   }
 
@@ -389,11 +469,19 @@ export default function AssessmentsPage() {
     const { data, error } = await supabase.storage.from('assessments').createSignedUrl(a.pdf_path, 300);
     if (error || !data) {
       w?.close();
-      setMsg(error?.message || 'Could not open the PDF.');
+      setMsg(error?.message || 'Could not open the file.');
       return;
     }
     if (w) w.location.href = data.signedUrl;
     else window.location.href = data.signedUrl;
+  }
+
+  async function toggleRelease(a: Assessment) {
+    setMsg('');
+    const { error } = await supabase.from('assessments').update({ results_released: !a.results_released }).eq('id', a.id);
+    if (error) return setMsg(error.message);
+    setNotice(a.results_released ? 'Results hidden from students.' : 'Results released. Students can now see their scores.');
+    await refresh(meId, isAdmin);
   }
 
   async function remove(a: Assessment) {
@@ -443,12 +531,17 @@ export default function AssessmentsPage() {
         <div>
           <h1 className="font-serif text-3xl font-semibold text-slate-900">Tests and exams</h1>
           <p className="mt-2 text-slate-600">
-            Upload the questions, set the marks and time, then give the class the code. Students enter it on their dashboard.
+            Set a test, assignment or exam, then give the class the code. Students enter it on their dashboard.
           </p>
         </div>
 
         {msg && <p role="alert" className="rounded border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{msg}</p>}
         {notice && <p role="status" className="rounded border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-900">{notice}</p>}
+        {working && (
+          <p role="status" className="flex items-center gap-3 rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <Loader2 className="h-4 w-4 animate-spin" /> {working}
+          </p>
+        )}
 
         {!canCreate && (
           <p className="rounded border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -484,13 +577,27 @@ export default function AssessmentsPage() {
                       {a.class_name}, {subjectName[a.subject_id] || 'Subject'}, {KIND_LABEL[a.kind]}
                     </p>
                   </div>
-                  <span className={`rounded px-2.5 py-1 text-xs font-semibold ${status(a).cls}`}>{status(a).label}</span>
+                  <div className="flex flex-wrap gap-2">
+                    <span className="rounded bg-stone-100 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                      {a.mode === 'cbt' ? 'CBT' : 'Paper'}
+                    </span>
+                    <span className={`rounded px-2.5 py-1 text-xs font-semibold ${status(a).cls}`}>{status(a).label}</span>
+                  </div>
                 </div>
 
                 <p className="mt-3 text-sm text-slate-700">
                   Carries {a.max_marks} marks toward {a.kind === 'exam' ? 'Exam (70)' : 'CA (30)'}, {a.duration_minutes} minutes.
                   Opens {fmt(a.opens_at)}, closes {fmt(a.closes_at)}.
                 </p>
+
+                {a.mode === 'cbt' && (qCounts[a.id] || 0) === 0 && (
+                  <p className="mt-3 rounded border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
+                    No questions yet. Students cannot take it until you add some.
+                  </p>
+                )}
+                {a.mode === 'cbt' && (qCounts[a.id] || 0) > 0 && (
+                  <p className="mt-3 text-sm text-slate-700">{qCounts[a.id]} questions</p>
+                )}
 
                 {codes[a.id] && (
                   <div className="mt-3 flex flex-wrap items-center gap-3 rounded bg-stone-50 px-4 py-3">
@@ -502,13 +609,22 @@ export default function AssessmentsPage() {
                 )}
 
                 <p className="mt-3 text-sm text-slate-600">
-                  Started {counts[a.id]?.started || 0}, submitted {counts[a.id]?.submitted || 0}, marked {counts[a.id]?.marked || 0}
+                  Started {counts[a.id]?.started || 0}, submitted {counts[a.id]?.submitted || 0}, marked {counts[a.id]?.marked || 0}.
+                  Results {a.results_released ? 'released' : 'not released'}.
                 </p>
 
                 <div className="mt-4 flex flex-wrap gap-2">
+                  {a.mode === 'cbt' && (
+                    <Link href={`/dashboard/assessments/questions?id=${a.id}`} className={`inline-flex items-center rounded border-2 px-4 py-1.5 text-xs font-semibold ${FOCUS}`} style={{ borderColor: GOLD, color: GREEN }}>
+                      Questions
+                    </Link>
+                  )}
                   <Link href={`/dashboard/assessments/mark?id=${a.id}`} className={`inline-flex items-center rounded px-4 py-2 text-xs font-semibold text-white ${FOCUS}`} style={{ backgroundColor: GREEN }}>
                     Mark
                   </Link>
+                  <button type="button" onClick={() => toggleRelease(a)} className={BTN}>
+                    {a.results_released ? 'Hide results' : 'Release results'}
+                  </button>
                   {a.pdf_path && <button type="button" onClick={() => openPaper(a)} className={BTN}>Question paper</button>}
                   <button type="button" onClick={() => { setNotice(''); setMsg(''); setEditing(a); }} className={BTN}>Edit</button>
                   <button type="button" onClick={() => remove(a)} className={`inline-flex items-center rounded border border-red-300 px-3 py-1.5 text-xs font-medium text-red-800 hover:bg-red-50 ${FOCUS}`}>Delete</button>

@@ -37,15 +37,17 @@ const ROLE_LABEL: Record<Role, string> = {
 
 // Coming-soon sections per role. Replace with real links as each module is built.
 const SECTIONS: Record<Role, string[]> = {
-  super_admin: ['Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Student records'],
-  admin: ['Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Student records'],
+  super_admin: ['Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'],
+  admin: ['Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'],
   teacher: ['My classes', 'Assessments', 'Attendance'],
-  student: ['My results', 'Attendance', 'Timetable', 'CBT practice'],
+  student: ['My results', 'Tests and exams', 'Attendance', 'Timetable', 'CBT practice'],
   parent: ['My child’s results', 'Attendance', 'School fees'],
 };
 
 const LINKS: Record<string, string> = {
   'Users and roles': '/dashboard/users',
+  Assessments: '/dashboard/assessments',
+  'Tests and exams': '/dashboard/my-tests',
   'Teachers and classes': '/dashboard/classes',
   'My classes': '/dashboard/my-classes',
   'Passport photos': '/dashboard/photos',

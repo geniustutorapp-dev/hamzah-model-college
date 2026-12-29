@@ -7,9 +7,19 @@ import { supabase } from '@/lib/supabase';
 
 type Question = { id: string; position: number; text: string; marks: number; options: unknown };
 type Test = { id: string; title: string; class_name: string; kind: string; instructions: string; pdf_path: string; assessment_questions: Question[] };
+type Key = Record<string, unknown>;
+
+const HIDE = ['id', 'question_id', 'assessment_id', 'created_at', 'updated_at'];
+
+function show(value: unknown): string {
+  if (Array.isArray(value)) return value.map(show).join(', ');
+  if (value && typeof value === 'object') return Object.values(value).map(show).join(', ');
+  return String(value);
+}
 
 export default function ApprovalsPage() {
   const [tests, setTests] = useState<Test[]>([]);
+  const [keys, setKeys] = useState<Key[]>([]);
   const [status, setStatus] = useState<Record<string, string>>({});
   const [comments, setComments] = useState<Record<string, string>>({});
   const [message, setMessage] = useState('Loading...');
@@ -17,9 +27,11 @@ export default function ApprovalsPage() {
   async function load() {
     const t = await supabase.from('assessments').select('*, assessment_questions(*)').order('created_at', { ascending: false });
     const a = await supabase.from('assessment_approvals').select('*');
+    const k = await supabase.from('assessment_answer_keys').select('*');
     setTests((t.data || []) as Test[]);
+    setKeys((k.data || []) as Key[]);
     setStatus(Object.fromEntries((a.data || []).map((x) => [x.assessment_id, x.status])));
-    setMessage(t.error?.message || a.error?.message || '');
+    setMessage(t.error?.message || a.error?.message || k.error?.message || '');
   }
 
   useEffect(() => {
@@ -36,6 +48,15 @@ export default function ApprovalsPage() {
     const { data, error } = await supabase.storage.from('assessments').createSignedUrl(path, 300, { download: true });
     if (data) window.location.assign(data.signedUrl);
     else setMessage(error?.message || 'Could not open paper');
+  }
+
+  function answerFor(questionId: string) {
+    const key = keys.find((k) => (k.question_id ?? k.id) === questionId);
+    if (!key) return 'No answer key';
+    return Object.entries(key)
+      .filter(([name, value]) => !HIDE.includes(name) && value !== null && value !== '')
+      .map(([name, value]) => `${name}: ${show(value)}`)
+      .join('; ') || 'No answer key';
   }
 
   return (
@@ -59,6 +80,7 @@ export default function ApprovalsPage() {
               {Array.isArray(q.options) && q.options.map((o, j) => (
                 <p key={j} className="pl-4 text-slate-600">- {String(o?.text ?? o)}</p>
               ))}
+              <p className="pl-4 font-semibold text-green-900">{answerFor(q.id)}</p>
             </div>
           ))}
           <input className="w-full rounded border border-slate-300 p-3" placeholder="Comment (optional)" value={comments[t.id] || ''} onChange={(e) => setComments({ ...comments, [t.id]: e.target.value })} />

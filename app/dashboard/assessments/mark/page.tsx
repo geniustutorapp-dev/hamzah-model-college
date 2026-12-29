@@ -21,9 +21,9 @@ interface Assessment {
   class_name: string;
   subject_id: string;
   title: string;
-  kind: string;
   pdf_path: string | null;
   max_marks: number;
+  mode: string | null;
 }
 interface Student {
   id: string;
@@ -33,14 +33,35 @@ interface Student {
 interface Attempt {
   id: string;
   student_id: string;
-  started_at: string;
   ends_at: string;
   submitted_at: string | null;
   answer_text: string | null;
-  answer_files: string[];
+  answer_files: string[] | null;
+  answer_data: Record<string, string> | null;
+  auto_raw: number | null;
+  theory_raw: number | null;
   score: number | null;
   teacher_comment: string | null;
   marked_at: string | null;
+}
+interface Question {
+  id: string;
+  position: number;
+  kind: string;
+  text: string;
+  options: unknown;
+  marks: number;
+}
+interface Key {
+  question_id: string;
+  correct: string | null;
+  accepted: string[] | null;
+  model_answer: string | null;
+}
+interface Draft {
+  score?: string;
+  theory?: string;
+  comment?: string;
 }
 
 const fmt = (iso: string) =>
@@ -52,6 +73,23 @@ const fmt = (iso: string) =>
     minute: '2-digit',
   });
 
+const norm = (v: string) => v.trim().replace(/\s+/g, ' ').toLowerCase();
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+function showAnswer(q: Question, value: string) {
+  if (q.kind === 'mcq' && Array.isArray(q.options) && /^[a-z]$/i.test(value)) {
+    const opt = q.options[value.toUpperCase().charCodeAt(0) - 65];
+    if (typeof opt === 'string') return `${value.toUpperCase()}. ${opt}`;
+  }
+  return value;
+}
+
+function isRight(q: Question, k: Key | undefined, given: string) {
+  if (!given.trim() || !k) return false;
+  if (q.kind === 'mcq') return norm(k.correct || '') === norm(given);
+  return (k.accepted || []).some((x) => norm(x) === norm(given));
+}
+
 export default function MarkPage() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
@@ -60,8 +98,11 @@ export default function MarkPage() {
   const [subject, setSubject] = useState('');
   const [students, setStudents] = useState<Student[]>([]);
   const [attempts, setAttempts] = useState<Record<string, Attempt>>({});
+  const [questions, setQuestions] = useState<Question[]>([]);
+  const [keys, setKeys] = useState<Record<string, Key>>({});
   const [urls, setUrls] = useState<Record<string, string>>({});
-  const [draft, setDraft] = useState<Record<string, { score: string; comment: string }>>({});
+  const [draft, setDraft] = useState<Record<string, Draft>>({});
+  const [now, setNow] = useState(0);
   const [savingId, setSavingId] = useState('');
   const [msg, setMsg] = useState('');
   const [notice, setNotice] = useState('');
@@ -70,9 +111,33 @@ export default function MarkPage() {
     const { data: asm } = await supabase.from('assessments').select('*').eq('id', id).maybeSingle();
     if (!asm) {
       setMsg('This test could not be found, or it is not yours.');
-      return false;
+      return;
     }
     setA(asm as Assessment);
+
+    if (asm.mode === 'cbt') {
+      const { error } = await supabase.rpc('finalize_expired', { p_assessment: id });
+      if (error) setMsg(error.message);
+
+      const { data: qs, error: qErr } = await supabase
+        .from('assessment_questions')
+        .select('*')
+        .eq('assessment_id', id)
+        .order('position');
+      if (qErr) setMsg(qErr.message);
+      const list = (qs as Question[]) || [];
+      setQuestions(list);
+
+      if (list.length) {
+        const { data: ks, error: kErr } = await supabase
+          .from('assessment_answer_keys')
+          .select('*')
+          .in('question_id', list.map((q) => q.id));
+        if (kErr) setMsg(kErr.message);
+        setKeys(Object.fromEntries(((ks as Key[]) || []).map((k) => [k.question_id, k])));
+      }
+    }
+
     const { data: sub } = await supabase.from('school_subjects').select('name').eq('id', asm.subject_id).maybeSingle();
     setSubject(sub?.name || '');
 
@@ -86,16 +151,11 @@ export default function MarkPage() {
     setStudents((st as Student[]) || []);
 
     const { data: at } = await supabase.from('assessment_attempts').select('*').eq('assessment_id', id);
-    const map: Record<string, Attempt> = {};
-    const d: Record<string, { score: string; comment: string }> = {};
-    (at || []).forEach((r: any) => {
-      map[r.student_id] = r as Attempt;
-      d[r.student_id] = { score: r.score == null ? '' : String(r.score), comment: r.teacher_comment || '' };
-    });
-    setAttempts(map);
-    setDraft((prev) => ({ ...d, ...Object.fromEntries(Object.entries(prev).filter(([k]) => !map[k])) }));
+    const rows = (at as Attempt[]) || [];
+    setAttempts(Object.fromEntries(rows.map((r) => [r.student_id, r])));
+    setNow(Date.now());
 
-    const paths = (at || []).flatMap((r: any) => (r.answer_files as string[]) || []);
+    const paths = rows.flatMap((r) => r.answer_files || []);
     if (paths.length) {
       const { data: signed } = await supabase.storage.from('submissions').createSignedUrls(paths, 3600);
       const um: Record<string, string> = {};
@@ -104,7 +164,6 @@ export default function MarkPage() {
       });
       setUrls(um);
     }
-    return true;
   }, []);
 
   useEffect(() => {
@@ -135,37 +194,62 @@ export default function MarkPage() {
     else window.location.href = data.signedUrl;
   }
 
+  const isCbt = a?.mode === 'cbt';
+  const totalRaw = questions.reduce((t, q) => t + Number(q.marks), 0);
+  const theoryMax = questions.filter((q) => q.kind === 'theory').reduce((t, q) => t + Number(q.marks), 0);
+
   async function saveMark(s: Student) {
     if (!a) return;
     setMsg('');
     setNotice('');
-    const d = draft[s.id] || { score: '', comment: '' };
-    const n = Number(d.score);
-    if (d.score.trim() === '' || Number.isNaN(n) || n < 0 || n > a.max_marks) {
-      setMsg(`Enter a score from 0 to ${a.max_marks} for ${s.full_name || 'this student'}.`);
+    const name = s.full_name || 'this student';
+    const d = draft[s.id] || {};
+    const existing = attempts[s.id];
+    const useTheory = isCbt && theoryMax > 0 && !!existing?.submitted_at;
+
+    const raw = useTheory
+      ? d.theory ?? String(existing.theory_raw ?? '')
+      : d.score ?? String(existing?.score ?? '');
+    const max = useTheory ? theoryMax : a.max_marks;
+    const n = Number(raw);
+    if (raw.trim() === '' || Number.isNaN(n) || n < 0 || n > max) {
+      setMsg(`Enter a mark from 0 to ${max} for ${name}.`);
       return;
     }
+
     setSavingId(s.id);
     const nowIso = new Date().toISOString();
-    const existing = attempts[s.id];
+    const comment = d.comment ?? existing?.teacher_comment ?? '';
     const fields = {
-      score: n,
-      teacher_comment: d.comment.trim() || null,
+      score: useTheory ? round2(((Number(existing.auto_raw || 0) + n) / totalRaw) * a.max_marks) : n,
+      ...(useTheory ? { theory_raw: n } : {}),
+      teacher_comment: comment.trim() || null,
       marked_at: nowIso,
       marked_by: meId,
     };
     const res = existing
-      ? await supabase.from('assessment_attempts').update(fields).eq('id', existing.id)
+      ? await supabase.from('assessment_attempts').update(fields).eq('id', existing.id).select('id')
       : await supabase
           .from('assessment_attempts')
-          .insert({ assessment_id: a.id, student_id: s.id, started_at: nowIso, ends_at: nowIso, ...fields });
+          .insert({ assessment_id: a.id, student_id: s.id, started_at: nowIso, ends_at: nowIso, ...fields })
+          .select('id');
+
     if (res.error) setMsg(res.error.message);
+    else if (!res.data?.length) setMsg('The mark was not saved. You may not have permission.');
     else {
-      setNotice(`Saved the mark for ${s.full_name || 'the student'}.`);
       await load(a.id);
+      setDraft((prev) => {
+        const next = { ...prev };
+        delete next[s.id];
+        return next;
+      });
+      setNotice(`Saved the mark for ${name}.`);
     }
     setSavingId('');
   }
+
+  const edit = (id: string, patch: Draft) =>
+    setDraft((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
 
   if (!ready) {
     return (
@@ -218,7 +302,7 @@ export default function MarkPage() {
             <ul className="space-y-4">
               {students.map((s) => {
                 const at = attempts[s.id];
-                const timeUp = at && !at.submitted_at && new Date(at.ends_at).getTime() < Date.now();
+                const timeUp = at && !at.submitted_at && new Date(at.ends_at).getTime() < now;
                 const state = !at
                   ? { t: 'Did not take it', c: 'bg-slate-100 text-slate-700' }
                   : at.submitted_at
@@ -226,7 +310,17 @@ export default function MarkPage() {
                   : timeUp
                   ? { t: 'Time up, not submitted', c: 'bg-amber-100 text-amber-900' }
                   : { t: 'Still working', c: 'bg-blue-100 text-blue-900' };
-                const d = draft[s.id] || { score: '', comment: '' };
+                const d = draft[s.id] || {};
+                const waiting = isCbt && !!at && !at.submitted_at && !at.marked_at;
+                const useTheory = isCbt && theoryMax > 0 && !!at?.submitted_at;
+                const theory = d.theory ?? String(at?.theory_raw ?? '');
+                const score = d.score ?? String(at?.score ?? '');
+                const preview =
+                  useTheory && theory.trim() !== '' && !Number.isNaN(Number(theory))
+                    ? round2(((Number(at.auto_raw || 0) + Number(theory)) / totalRaw) * a.max_marks)
+                    : null;
+                const files = at?.answer_files || [];
+
                 return (
                   <li key={s.id} className="rounded border border-slate-200 bg-white p-5">
                     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -237,6 +331,50 @@ export default function MarkPage() {
                       <span className={`rounded px-2.5 py-1 text-xs font-semibold ${state.c}`}>{state.t}</span>
                     </div>
 
+                    {isCbt && at?.submitted_at && (
+                      <>
+                        <p className="mt-3 text-sm text-slate-800">
+                          Auto score: {at.auto_raw ?? 0} out of {totalRaw - theoryMax}
+                        </p>
+                        <details className="mt-2">
+                          <summary className={`cursor-pointer text-sm font-medium text-slate-800 ${FOCUS}`}>Questions and answers</summary>
+                          <ol className="mt-2 space-y-3">
+                            {questions.map((q, i) => {
+                              const given = String(at.answer_data?.[q.id] ?? '');
+                              const k = keys[q.id];
+                              const right = isRight(q, k, given);
+                              const expected =
+                                q.kind === 'theory'
+                                  ? k?.model_answer
+                                  : q.kind === 'mcq'
+                                  ? k?.correct && showAnswer(q, k.correct)
+                                  : (k?.accepted || []).join(' / ');
+                              return (
+                                <li key={q.id} className="rounded bg-stone-50 p-3 text-sm">
+                                  <p className="whitespace-pre-wrap font-medium text-slate-900">
+                                    {i + 1}. {q.text} ({q.marks} marks)
+                                  </p>
+                                  <p className="mt-1 whitespace-pre-wrap text-slate-800">
+                                    Answer: {given ? showAnswer(q, given) : 'No answer'}
+                                  </p>
+                                  {expected && (
+                                    <p className="mt-1 whitespace-pre-wrap text-slate-500">
+                                      {q.kind === 'theory' ? 'Model answer' : 'Correct'}: {expected}
+                                    </p>
+                                  )}
+                                  {q.kind !== 'theory' && (
+                                    <p className={`mt-1 text-xs font-semibold ${right ? 'text-green-800' : 'text-red-800'}`}>
+                                      {right ? 'Right' : 'Wrong'}
+                                    </p>
+                                  )}
+                                </li>
+                              );
+                            })}
+                          </ol>
+                        </details>
+                      </>
+                    )}
+
                     {at?.answer_text && (
                       <details className="mt-3">
                         <summary className={`cursor-pointer text-sm font-medium text-slate-800 ${FOCUS}`}>Typed answers</summary>
@@ -244,9 +382,9 @@ export default function MarkPage() {
                       </details>
                     )}
 
-                    {at && at.answer_files.length > 0 && (
+                    {files.length > 0 && (
                       <div className="mt-3 flex flex-wrap gap-2">
-                        {at.answer_files.map((p, i) => (
+                        {files.map((p, i) => (
                           <a
                             key={p}
                             href={urls[p] || '#'}
@@ -260,42 +398,54 @@ export default function MarkPage() {
                       </div>
                     )}
 
-                    <div className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr_auto] sm:items-end">
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor={`sc-${s.id}`}>
-                          Score (out of {a.max_marks})
-                        </label>
-                        <input
-                          id={`sc-${s.id}`}
-                          type="number"
-                          min={0}
-                          max={a.max_marks}
-                          step="0.5"
-                          value={d.score}
-                          onChange={(e) => setDraft((prev) => ({ ...prev, [s.id]: { ...d, score: e.target.value } }))}
-                          className={INPUT}
-                        />
+                    {waiting ? (
+                      <p className="mt-3 text-sm text-slate-500">
+                        You can mark this after submission. If time is up, reload in a few minutes.
+                      </p>
+                    ) : (
+                      <div className="mt-4 grid gap-3 sm:grid-cols-[8rem_1fr_auto] sm:items-end">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor={`sc-${s.id}`}>
+                            {useTheory ? `Theory (out of ${theoryMax})` : `Score (out of ${a.max_marks})`}
+                          </label>
+                          <input
+                            id={`sc-${s.id}`}
+                            type="number"
+                            min={0}
+                            max={useTheory ? theoryMax : a.max_marks}
+                            step="0.5"
+                            value={useTheory ? theory : score}
+                            onChange={(e) =>
+                              edit(s.id, useTheory ? { theory: e.target.value } : { score: e.target.value })
+                            }
+                            className={INPUT}
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor={`cm-${s.id}`}>Comment (optional)</label>
+                          <input
+                            id={`cm-${s.id}`}
+                            value={d.comment ?? at?.teacher_comment ?? ''}
+                            onChange={(e) => edit(s.id, { comment: e.target.value })}
+                            className={INPUT}
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => saveMark(s)}
+                          disabled={savingId === s.id}
+                          className={`inline-flex items-center justify-center gap-2 rounded px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${FOCUS}`}
+                          style={{ backgroundColor: GREEN }}
+                        >
+                          {savingId === s.id && <Loader2 className="h-4 w-4 animate-spin" />}
+                          {at?.marked_at ? 'Update' : 'Save mark'}
+                        </button>
                       </div>
-                      <div>
-                        <label className="mb-1 block text-xs font-medium text-slate-700" htmlFor={`cm-${s.id}`}>Comment (optional)</label>
-                        <input
-                          id={`cm-${s.id}`}
-                          value={d.comment}
-                          onChange={(e) => setDraft((prev) => ({ ...prev, [s.id]: { ...d, comment: e.target.value } }))}
-                          className={INPUT}
-                        />
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => saveMark(s)}
-                        disabled={savingId === s.id}
-                        className={`inline-flex items-center justify-center gap-2 rounded px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${FOCUS}`}
-                        style={{ backgroundColor: GREEN }}
-                      >
-                        {savingId === s.id && <Loader2 className="h-4 w-4 animate-spin" />}
-                        {at?.marked_at ? 'Update' : 'Save mark'}
-                      </button>
-                    </div>
+                    )}
+
+                    {preview !== null && (
+                      <p className="mt-2 text-xs text-slate-600">Final score: {preview} out of {a.max_marks}</p>
+                    )}
                     {at?.marked_at && at.score != null && (
                       <p className="mt-2 text-xs text-green-800">Marked: {at.score} out of {a.max_marks}</p>
                     )}

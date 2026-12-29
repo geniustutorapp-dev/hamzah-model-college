@@ -59,7 +59,7 @@ const ROLE_LABEL: Record<Role, string> = {
 const ADMIN = ['Lesson notes', 'Approvals', 'Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'];
 
 const SECTIONS: Record<'super_admin' | 'admin' | 'parent', string[]> = {
-  super_admin: ADMIN,
+  super_admin: [...ADMIN, 'Term and fees'],
   admin: ADMIN,
   parent: ['My child’s results', 'Attendance'],
 };
@@ -74,6 +74,7 @@ const LINKS: Record<string, string> = {
   'ID cards': '/dashboard/id-cards',
   'Website content': '/dashboard/website',
   Announcements: '/dashboard/website?tab=news',
+  'Term and fees': '/dashboard/website/fees',
 };
 
 function linkFor(name: string, role: Role): string | undefined {
@@ -99,12 +100,8 @@ const TEACHER_TILES: Tile[] = [
   { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
 ];
 
-function Home({ profile }: { profile: Profile }) {
-  const isStudent = profile.role === 'student';
-  const [photo, setPhoto] = useState('');
+function Hero({ title, subtitle, photo }: { title: string; subtitle: string; photo: string }) {
   const [today, setToday] = useState('');
-  const [teacher, setTeacher] = useState('');
-  const [news, setNews] = useState<News[]>([]);
 
   useEffect(() => {
     setToday(
@@ -115,6 +112,37 @@ function Home({ profile }: { profile: Profile }) {
         month: 'long',
       })
     );
+  }, []);
+
+  return (
+    <section className="rounded-2xl p-5 text-white" style={{ backgroundColor: DARK }}>
+      <p className="min-h-4 text-xs text-green-100">{today}</p>
+      <div className="mt-3 flex items-center gap-4">
+        {photo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={photo} alt="Your passport" className="h-24 w-24 shrink-0 rounded-xl object-cover" style={{ border: `3px solid ${GOLD}` }} />
+        ) : (
+          <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-white/15">
+            <User className="h-10 w-10" />
+          </div>
+        )}
+        <div className="min-w-0">
+          <h1 className="font-serif text-xl font-semibold">{title}</h1>
+          <p className="mt-1 text-sm text-green-100">{subtitle}</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Home({ profile }: { profile: Profile }) {
+  const isStudent = profile.role === 'student';
+  const isMenu = isStudent || profile.role === 'teacher';
+  const [photo, setPhoto] = useState('');
+  const [teacher, setTeacher] = useState('');
+  const [news, setNews] = useState<News[]>([]);
+
+  useEffect(() => {
     if (isStudent) {
       supabase.rpc('my_class_teacher').then(({ data }) => setTeacher(data || ''));
     }
@@ -144,23 +172,7 @@ function Home({ profile }: { profile: Profile }) {
 
   return (
     <>
-      <section className="rounded-2xl p-5 text-white" style={{ backgroundColor: DARK }}>
-        <p className="min-h-4 text-xs text-green-100">{today}</p>
-        <div className="mt-3 flex items-center gap-4">
-          {photo ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="Your passport" className="h-24 w-24 shrink-0 rounded-xl object-cover" style={{ border: `3px solid ${GOLD}` }} />
-          ) : (
-            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-white/15">
-              <User className="h-10 w-10" />
-            </div>
-          )}
-          <div className="min-w-0">
-            <h1 className="font-serif text-xl font-semibold">{profile.full_name || ROLE_LABEL[profile.role]}</h1>
-            <p className="mt-1 text-sm text-green-100">{subtitle}</p>
-          </div>
-        </div>
-      </section>
+      <Hero title={profile.full_name || ROLE_LABEL[profile.role]} subtitle={subtitle} photo={photo} />
 
       <TermInfo role={profile.role} />
 
@@ -178,44 +190,73 @@ function Home({ profile }: { profile: Profile }) {
         </>
       )}
 
-      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Menu</h2>
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        {tiles.map(({ name, note, href, Icon }) => {
-          const body = (
-            <>
-              <div className="flex items-center justify-between">
-                <span
-                  className="flex h-10 w-10 items-center justify-center rounded-lg"
-                  style={{ backgroundColor: href ? '#dcfce7' : '#f1f5f9', color: href ? GREEN : '#64748b' }}
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-                {href && <ChevronRight className="h-4 w-4 text-slate-400" />}
-              </div>
-              <p className="mt-3 text-sm font-semibold text-slate-900">{name}</p>
-              <p className="mt-1 text-xs text-slate-500">{note}</p>
-            </>
-          );
-          return href ? (
-            <Link key={name} href={href} className={`rounded-xl border border-slate-200 bg-white p-4 ${FOCUS}`}>
-              {body}
-            </Link>
-          ) : (
-            <div key={name} className="rounded-xl border border-slate-200 bg-white p-4">
-              {body}
-            </div>
-          );
-        })}
-      </div>
+      {isMenu ? (
+        <>
+          <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Menu</h2>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            {tiles.map(({ name, note, href, Icon }) => {
+              const body = (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span
+                      className="flex h-10 w-10 items-center justify-center rounded-lg"
+                      style={{ backgroundColor: href ? '#dcfce7' : '#f1f5f9', color: href ? GREEN : '#64748b' }}
+                    >
+                      <Icon className="h-5 w-5" />
+                    </span>
+                    {href && <ChevronRight className="h-4 w-4 text-slate-400" />}
+                  </div>
+                  <p className="mt-3 text-sm font-semibold text-slate-900">{name}</p>
+                  <p className="mt-1 text-xs text-slate-500">{note}</p>
+                </>
+              );
+              return href ? (
+                <Link key={name} href={href} className={`rounded-xl border border-slate-200 bg-white p-4 ${FOCUS}`}>
+                  {body}
+                </Link>
+              ) : (
+                <div key={name} className="rounded-xl border border-slate-200 bg-white p-4">
+                  {body}
+                </div>
+              );
+            })}
+          </div>
 
-      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Announcements</h2>
-      {news.length === 0 && <p className="mt-2 text-sm text-slate-500">No announcements yet.</p>}
-      {news.map((n) => (
-        <article key={n.id} className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
-          <p className="text-sm font-semibold text-slate-900">{n.title || 'Notice'}</p>
-          <p className="mt-1 text-sm text-slate-600">{n.body || n.content || n.message}</p>
-        </article>
-      ))}
+          <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Announcements</h2>
+          {news.length === 0 && <p className="mt-2 text-sm text-slate-500">No announcements yet.</p>}
+          {news.map((n) => (
+            <article key={n.id} className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+              <p className="text-sm font-semibold text-slate-900">{n.title || 'Notice'}</p>
+              <p className="mt-1 text-sm text-slate-600">{n.body || n.content || n.message}</p>
+            </article>
+          ))}
+        </>
+      ) : (
+        <>
+          <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Your sections</h2>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            {SECTIONS[profile.role as 'super_admin' | 'admin' | 'parent'].map((name) => {
+              const href = linkFor(name, profile.role);
+              return href ? (
+                <Link
+                  key={name}
+                  href={href}
+                  className={`flex items-center justify-between rounded border-2 bg-white p-5 ${FOCUS}`}
+                  style={{ borderColor: GOLD }}
+                >
+                  <span className="font-medium text-slate-900">{name}</span>
+                  <span className="text-xs font-semibold" style={{ color: GREEN }}>Open</span>
+                </Link>
+              ) : (
+                <div key={name} className="flex items-center justify-between rounded border border-slate-200 bg-white p-5">
+                  <span className="font-medium text-slate-900">{name}</span>
+                  <span className="text-xs text-slate-500">Coming soon</span>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -298,46 +339,7 @@ export default function DashboardPage() {
           </p>
         )}
 
-        {status === 'ready' && profile && (profile.role === 'student' || profile.role === 'teacher') && (
-          <Home profile={profile} />
-        )}
-
-        {status === 'ready' && profile && profile.role !== 'student' && profile.role !== 'teacher' && (
-          <>
-            <h1 className="font-serif text-3xl font-semibold text-slate-900">
-              Welcome{profile.full_name ? `, ${profile.full_name}` : ''}
-            </h1>
-            <p className="mt-2 text-slate-600">
-              Signed in as {ROLE_LABEL[profile.role]}
-              {profile.login_id || profile.email ? ` (${profile.login_id || profile.email})` : ''}
-            </p>
-
-            <TermInfo role={profile.role} />
-
-            <h2 className="mt-10 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {SECTIONS[profile.role as 'super_admin' | 'admin' | 'parent'].map((name) => {
-                const href = linkFor(name, profile.role);
-                return href ? (
-                  <Link
-                    key={name}
-                    href={href}
-                    className={`flex items-center justify-between rounded border-2 bg-white p-5 ${FOCUS}`}
-                    style={{ borderColor: GOLD }}
-                  >
-                    <span className="font-medium text-slate-900">{name}</span>
-                    <span className="text-xs font-semibold" style={{ color: GREEN }}>Open</span>
-                  </Link>
-                ) : (
-                  <div key={name} className="flex items-center justify-between rounded border border-slate-200 bg-white p-5">
-                    <span className="font-medium text-slate-900">{name}</span>
-                    <span className="text-xs text-slate-500">Coming soon</span>
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        )}
+        {status === 'ready' && profile && <Home profile={profile} />}
       </main>
     </div>
   );

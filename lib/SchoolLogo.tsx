@@ -2,9 +2,28 @@ import { useEffect, useState } from 'react';
 import { GraduationCap } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
-// The logo address is fetched once and shared by every screen
+// The logo address is fetched once and shared by every screen.
+// It is also kept for the browser tab, so a page that reloads shows the logo straight away.
+const KEY = 'hmc_logo_v1';
 let cache: string | null | undefined;
 let inflight: Promise<string | null> | null = null;
+
+function readStored(): string | null | undefined {
+  try {
+    const v = sessionStorage.getItem(KEY);
+    return v === null ? undefined : v === '' ? null : v;
+  } catch {
+    return undefined;
+  }
+}
+
+function store(v: string | null) {
+  try {
+    sessionStorage.setItem(KEY, v || '');
+  } catch {
+    // storage unavailable
+  }
+}
 
 function fetchLogo(): Promise<string | null> {
   if (cache !== undefined) return Promise.resolve(cache);
@@ -13,6 +32,7 @@ function fetchLogo(): Promise<string | null> {
       try {
         const { data } = await supabase.from('school_settings').select('logo_url').limit(1).maybeSingle();
         cache = (data?.logo_url as string | undefined) || null;
+        store(cache);
       } catch {
         cache = null;
       }
@@ -27,6 +47,10 @@ export function useSchoolLogo(): string | null {
   const [logo, setLogo] = useState<string | null>(cache ?? null);
   useEffect(() => {
     let on = true;
+    if (cache === undefined) {
+      const s = readStored();
+      if (s) setLogo(s);
+    }
     fetchLogo().then((l) => {
       if (on) setLogo(l);
     });

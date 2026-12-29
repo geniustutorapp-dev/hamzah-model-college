@@ -2,114 +2,323 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Upload, Download } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { Source_Serif_4, Public_Sans } from 'next/font/google';
+import { ChevronRight, GraduationCap, KeyRound, Loader2, LogOut, MapPin, Lock, User } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { SchoolMark } from '@/lib/SchoolLogo';
+import { signOutFast } from '@/lib/signOut';
+import TermInfo from '@/lib/TermInfo';
 
-const BOX = 'w-full rounded border border-slate-300 bg-white p-3 text-slate-900';
-type Note = { id: string; teacher_name: string; subject: string; class_name: string; week: number; session: string; term: string; path: string; status: string; comment: string };
+const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
+const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
-export default function LessonNotesPage() {
-  const [role, setRole] = useState('');
-  const [name, setName] = useState('');
-  const [notes, setNotes] = useState<Note[]>([]);
-  const [subject, setSubject] = useState('');
-  const [className, setClassName] = useState('');
-  const [week, setWeek] = useState('1');
-  const [file, setFile] = useState<File | null>(null);
-  const [comments, setComments] = useState<Record<string, string>>({});
-  const [message, setMessage] = useState('');
+const GREEN = '#14532d';
+const DARK = '#0c3b21';
+const GOLD = '#c9a227';
+const FOCUS =
+  'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
 
-  async function load() {
-    const { data } = await supabase.auth.getSession();
-    const id = data.session?.user.id;
-    if (!id) return window.location.replace('/login');
-    const me = await supabase.from('profiles').select('role, full_name').eq('id', id).maybeSingle();
-    setRole(me.data?.role || 'none');
-    setName(me.data?.full_name || '');
-    const list = await supabase.from('lesson_notes').select('*').order('created_at', { ascending: false });
-    setNotes((list.data || []) as Note[]);
-    if (list.error) setMessage(list.error.message);
+type Role = 'super_admin' | 'admin' | 'teacher' | 'student' | 'parent';
+interface Profile {
+  id: string;
+  full_name: string | null;
+  email: string | null;
+  login_id: string | null;
+  admission_number: string | null;
+  class_name: string | null;
+  photo_path: string | null;
+  role: Role;
+  must_change_password: boolean;
+  is_active: boolean;
+}
+interface News {
+  id: string;
+  title?: string;
+  body?: string;
+  content?: string;
+  message?: string;
+  is_published?: boolean;
+  published?: boolean;
+}
+
+const ROLE_LABEL: Record<Role, string> = {
+  super_admin: 'Super administrator',
+  admin: 'Administrator',
+  teacher: 'Teacher',
+  student: 'Student',
+  parent: 'Parent',
+};
+
+const ADMIN = ['Lesson notes', 'Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'];
+
+const SECTIONS: Record<Exclude<Role, 'student'>, string[]> = {
+  super_admin: ADMIN,
+  admin: ADMIN,
+  teacher: ['Lesson notes', 'My classes', 'Assessments', 'Attendance'],
+  parent: ['My child’s results', 'Attendance'],
+};
+
+const LINKS: Record<string, string> = {
+  'Lesson notes': '/dashboard/lesson-notes',
+  'Users and roles': '/dashboard/users',
+  Assessments: '/dashboard/assessments',
+  'Teachers and classes': '/dashboard/classes',
+  'My classes': '/dashboard/my-classes',
+  'Passport photos': '/dashboard/photos',
+  'ID cards': '/dashboard/id-cards',
+  'Website content': '/dashboard/website',
+  Announcements: '/dashboard/website?tab=news',
+};
+
+function linkFor(name: string, role: Role): string | undefined {
+  if (name === 'Attendance') {
+    return role === 'parent' ? '/dashboard/my-attendance' : '/dashboard/attendance';
   }
+  return LINKS[name];
+}
+
+const STUDENT_TILES = [
+  { name: 'Tests and exams', note: 'Enter a code or see your list', href: '/dashboard/my-tests', Icon: KeyRound },
+  { name: 'My results', note: 'Released scores and corrections', href: '/dashboard/my-tests', Icon: GraduationCap },
+  { name: 'My attendance', note: 'Days present and late', href: '/dashboard/my-attendance', Icon: MapPin },
+  { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
+  { name: 'CBT practice', note: 'Coming soon', href: '', Icon: Lock },
+];
+
+function StudentHome({ profile }: { profile: Profile }) {
+  const [photo, setPhoto] = useState('');
+  const [today, setToday] = useState('');
+  const [teacher, setTeacher] = useState('');
+  const [news, setNews] = useState<News[]>([]);
 
   useEffect(() => {
-    load();
-  }, []);
+    setToday(
+      new Date().toLocaleDateString('en-GB', {
+        timeZone: 'Africa/Lagos',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })
+    );
+    supabase.rpc('my_class_teacher').then(({ data }) => setTeacher(data || ''));
+    supabase
+      .from('announcements')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(3)
+      .then(({ data }) =>
+        setNews(((data || []) as News[]).filter((n) => n.is_published !== false && n.published !== false))
+      );
+    if (!profile.photo_path) return;
+    supabase.storage
+      .from('passports')
+      .createSignedUrl(profile.photo_path, 3600)
+      .then(({ data }) => setPhoto(data?.signedUrl || ''));
+  }, [profile.photo_path]);
 
-  async function upload() {
-    const ext = file?.name.split('.').pop()?.toLowerCase();
-    if (!file || !subject || !className) return setMessage('Fill all boxes and choose a file.');
-    if (ext !== 'pdf' && ext !== 'docx') return setMessage('Only PDF or .docx files.');
-    setMessage('Uploading...');
-    const { data } = await supabase.auth.getSession();
-    const path = `${data.session?.user.id}/${Date.now()}.${ext}`;
-    const sent = await supabase.storage.from('lesson-notes').upload(path, file);
-    if (sent.error) return setMessage(sent.error.message);
-    const t = await supabase.from('term_info').select('*').maybeSingle();
-    const { error } = await supabase.from('lesson_notes').insert({
-      teacher_name: name, subject, class_name: className, week: Number(week),
-      session: t.data?.session, term: t.data?.term, path,
-    });
-    setMessage(error ? error.message : 'Sent for approval');
-    load();
-  }
-
-  async function review(id: string, status: string) {
-    const { error } = await supabase.from('lesson_notes').update({ status, comment: comments[id] || '' }).eq('id', id);
-    setMessage(error ? error.message : 'Saved');
-    load();
-  }
-
-  async function open(path: string) {
-    const { data, error } = await supabase.storage.from('lesson-notes').createSignedUrl(path, 300, { download: true });
-    if (data) window.location.assign(data.signedUrl);
-    else setMessage(error?.message || 'Could not open file');
-  }
-
-  if (!role) return <p className="p-6">Loading...</p>;
-  if (role !== 'teacher' && role !== 'super_admin') return <p className="p-6">You cannot open this page.</p>;
+  const details = [
+    ['Full name', profile.full_name || 'Not set'],
+    ['Portal ID', profile.admission_number || profile.login_id || 'Not set'],
+    ['Class', profile.class_name || 'No class yet'],
+    ['Class teacher', teacher || 'Not set yet'],
+  ];
 
   return (
-    <main className="mx-auto max-w-md space-y-4 p-5">
-      <Link href="/dashboard" className="inline-flex items-center gap-2 text-sm">
-        <ArrowLeft className="h-4 w-4" /> Dashboard
-      </Link>
-      <h1 className="text-2xl font-semibold text-slate-900">Lesson notes</h1>
-      {role === 'teacher' && (
-        <div className="space-y-3">
-          <input className={BOX} placeholder="Subject" value={subject} onChange={(e) => setSubject(e.target.value)} />
-          <input className={BOX} placeholder="Class, e.g. JSS 1" value={className} onChange={(e) => setClassName(e.target.value)} />
-          <select className={BOX} value={week} onChange={(e) => setWeek(e.target.value)}>
-            {Array.from({ length: 14 }, (_, i) => (
-              <option key={i} value={i + 1}>Week {i + 1}</option>
-            ))}
-          </select>
-          <input className={BOX} type="file" accept=".pdf,.docx" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-          <button type="button" onClick={upload} className="flex w-full items-center justify-center gap-2 rounded bg-green-900 p-3 font-semibold text-white">
-            <Upload className="h-4 w-4" /> Send
-          </button>
-        </div>
-      )}
-      <p className="text-center text-sm">{message}</p>
-      {notes.map((n) => (
-        <div key={n.id} className="space-y-2 rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-900">
-          <p className="font-semibold">Week {n.week}: {n.subject}, {n.class_name}</p>
-          <p className="text-slate-500">{[n.teacher_name, n.session, n.term].filter(Boolean).join(' · ')}</p>
-          <p className="font-semibold capitalize">{n.status}</p>
-          {n.comment && <p>Comment: {n.comment}</p>}
-          <button type="button" onClick={() => open(n.path)} className="inline-flex items-center gap-2 underline">
-            <Download className="h-4 w-4" /> Download
-          </button>
-          {role === 'super_admin' && (
-            <>
-              <input className={BOX} placeholder="Comment (optional)" value={comments[n.id] || ''} onChange={(e) => setComments({ ...comments, [n.id]: e.target.value })} />
-              <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => review(n.id, 'approved')} className="rounded bg-green-900 p-2 text-white">Approve</button>
-                <button type="button" onClick={() => review(n.id, 'rejected')} className="rounded border border-red-300 p-2 text-red-700">Reject</button>
-              </div>
-            </>
+    <>
+      <section className="rounded-2xl p-5 text-white" style={{ backgroundColor: DARK }}>
+        <p className="min-h-4 text-xs text-green-100">{today}</p>
+        <div className="mt-3 flex items-center gap-4">
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="Your passport" className="h-24 w-24 shrink-0 rounded-xl object-cover" style={{ border: `3px solid ${GOLD}` }} />
+          ) : (
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-white/15">
+              <User className="h-10 w-10" />
+            </div>
           )}
+          <div className="min-w-0">
+            <h1 className="font-serif text-xl font-semibold">{profile.full_name || 'Student'}</h1>
+            <p className="mt-1 text-sm text-green-100">{profile.class_name || 'No class yet'}</p>
+          </div>
         </div>
+      </section>
+
+      <TermInfo role="student" />
+
+      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">My details</h2>
+      <dl className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">
+        {details.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4 py-3 text-sm">
+            <dt className="text-slate-500">{label}</dt>
+            <dd className="text-right font-medium text-slate-900">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Menu</h2>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        {STUDENT_TILES.map(({ name, note, href, Icon }) => {
+          const body = (
+            <>
+              <div className="flex items-center justify-between">
+                <span
+                  className="flex h-10 w-10 items-center justify-center rounded-lg"
+                  style={{ backgroundColor: href ? '#dcfce7' : '#f1f5f9', color: href ? GREEN : '#64748b' }}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                {href && <ChevronRight className="h-4 w-4 text-slate-400" />}
+              </div>
+              <p className="mt-3 text-sm font-semibold text-slate-900">{name}</p>
+              <p className="mt-1 text-xs text-slate-500">{note}</p>
+            </>
+          );
+          return href ? (
+            <Link key={name} href={href} className={`rounded-xl border border-slate-200 bg-white p-4 ${FOCUS}`}>
+              {body}
+            </Link>
+          ) : (
+            <div key={name} className="rounded-xl border border-slate-200 bg-white p-4">
+              {body}
+            </div>
+          );
+        })}
+      </div>
+
+      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Announcements</h2>
+      {news.length === 0 && <p className="mt-2 text-sm text-slate-500">No announcements yet.</p>}
+      {news.map((n) => (
+        <article key={n.id} className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-sm font-semibold text-slate-900">{n.title || 'Notice'}</p>
+          <p className="mt-1 text-sm text-slate-600">{n.body || n.content || n.message}</p>
+        </article>
       ))}
-    </main>
+    </>
+  );
+}
+
+export default function DashboardPage() {
+  const router = useRouter();
+  const [profile, setProfile] = useState<Profile | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'no-profile' | 'disabled'>('loading');
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      const { data } = await supabase.auth.getSession();
+      const user = data.session?.user;
+      if (!user) {
+        router.replace('/login');
+        return;
+      }
+      const { data: row, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+      if (!active) return;
+      if (error || !row) return setStatus('no-profile');
+      const p = row as Profile;
+      if (p.is_active === false) return setStatus('disabled');
+      if (p.must_change_password) return router.replace('/change-password');
+      setProfile(p);
+      setStatus('ready');
+    }
+    load();
+
+    const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') router.replace('/login');
+    });
+    return () => {
+      active = false;
+      sub.subscription.unsubscribe();
+    };
+  }, [router]);
+
+  function signOut() {
+    signOutFast();
+  }
+
+  return (
+    <div
+      className={`${serif.variable} ${sans.variable} min-h-screen bg-stone-50 text-slate-700`}
+      style={{ fontFamily: 'var(--font-sans), system-ui, sans-serif' }}
+    >
+      <style>{`.font-serif{font-family:var(--font-serif),Georgia,serif}`}</style>
+
+      <header className="border-b border-slate-200 bg-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-3 sm:px-8">
+          <Link href="/" className={`flex items-center gap-3 ${FOCUS}`}>
+            <SchoolMark size={40} color={GREEN} />
+            <span className="font-serif font-semibold text-slate-900">Hamzah Model College</span>
+          </Link>
+          <button
+            type="button"
+            onClick={signOut}
+            className={`inline-flex shrink-0 items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 ${FOCUS}`}
+          >
+            <LogOut className="h-4 w-4" /> Sign out
+          </button>
+        </div>
+        <div className="h-1" style={{ backgroundColor: GOLD }} />
+      </header>
+
+      <main className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
+        {status === 'loading' && (
+          <p className="flex items-center gap-3 text-slate-600">
+            <Loader2 className="h-5 w-5 animate-spin" /> Loading your portal
+          </p>
+        )}
+
+        {status === 'no-profile' && (
+          <p className="rounded border border-amber-300 bg-amber-50 p-5">
+            Your profile was not found. Contact the school office.
+          </p>
+        )}
+
+        {status === 'disabled' && (
+          <p className="rounded border border-red-200 bg-red-50 p-5">
+            This account has been switched off. Contact the school office.
+          </p>
+        )}
+
+        {status === 'ready' && profile && profile.role === 'student' && <StudentHome profile={profile} />}
+
+        {status === 'ready' && profile && profile.role !== 'student' && (
+          <>
+            <h1 className="font-serif text-3xl font-semibold text-slate-900">
+              Welcome{profile.full_name ? `, ${profile.full_name}` : ''}
+            </h1>
+            <p className="mt-2 text-slate-600">
+              Signed in as {ROLE_LABEL[profile.role]}
+              {profile.login_id || profile.email ? ` (${profile.login_id || profile.email})` : ''}
+            </p>
+
+            <TermInfo role={profile.role} />
+
+            <h2 className="mt-10 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
+            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              {SECTIONS[profile.role as Exclude<Role, 'student'>].map((name) => {
+                const href = linkFor(name, profile.role);
+                return href ? (
+                  <Link
+                    key={name}
+                    href={href}
+                    className={`flex items-center justify-between rounded border-2 bg-white p-5 ${FOCUS}`}
+                    style={{ borderColor: GOLD }}
+                  >
+                    <span className="font-medium text-slate-900">{name}</span>
+                    <span className="text-xs font-semibold" style={{ color: GREEN }}>Open</span>
+                  </Link>
+                ) : (
+                  <div key={name} className="flex items-center justify-between rounded border border-slate-200 bg-white p-5">
+                    <span className="font-medium text-slate-900">{name}</span>
+                    <span className="text-xs text-slate-500">Coming soon</span>
+                  </div>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </main>
+    </div>
   );
 }

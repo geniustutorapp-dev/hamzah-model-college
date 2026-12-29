@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
-import { ArrowLeft, GraduationCap, Loader2, Printer, Upload, User } from 'lucide-react';
+import { ArrowLeft, Loader2, Printer, Upload, User } from 'lucide-react';
 // @ts-ignore -- works with or without the optional @types/qrcode package
 import QRCode from 'qrcode';
 import { supabase } from '@/lib/supabase';
@@ -16,6 +16,10 @@ const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display:
 
 const GREEN = '#14532d';
 const GOLD = '#c9a227';
+const CARD_GREEN = '#0b6b1f';
+const CARD_GOLD = '#f7cf0a';
+const PALE = 'rgba(220, 242, 220, 0.85)';
+const BLUE = '#10209a';
 const BUCKET = 'passports';
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
@@ -50,7 +54,7 @@ interface CardSettings {
   stamp_path: string | null;
 }
 const DEFAULT_SETTINGS: CardSettings = {
-  signatory_title: 'Principal',
+  signatory_title: 'Proprietor',
   signatory_name: '',
   return_line: '',
   signature_path: null,
@@ -105,127 +109,104 @@ const cardBox: React.CSSProperties = {
   flexShrink: 0,
 };
 
-function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; kids?: string[] }) {
-  const isStudent = r.role === 'student';
-  const isParent = r.role === 'parent';
-  const logo = useSchoolLogo();
-  const idLabel = isStudent ? 'Portal ID' : isParent ? 'Parent ID' : 'Staff ID';
-  const idValue = r.id_number || r.admission_number || r.login_id || '';
-  const label: React.CSSProperties = { fontSize: '5pt', color: '#64748b', lineHeight: 1.2 };
-  const value: React.CSSProperties = { fontSize: '8pt', fontWeight: 600, color: '#0f172a', lineHeight: 1.2 };
+const abs = (style: React.CSSProperties): React.CSSProperties => ({ position: 'absolute', ...style });
 
+function Field({ title, text, top, right }: { title: string; text: string; top: string; right: string }) {
   return (
-    <div className="id-card" style={cardBox}>
-      <div style={{ background: GREEN, height: '11.5mm', display: 'flex', alignItems: 'center', gap: '2.5mm', padding: '0 3mm' }}>
-                {logo ? (
-          <img src={logo} alt="School logo" style={{ width: '9mm', height: '9mm', objectFit: 'contain', flexShrink: 0, background: '#fff', borderRadius: '50%' }} />
-        ) : (
-          <span style={{ width: '7mm', height: '7mm', borderRadius: '50%', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <GraduationCap style={{ width: '4.2mm', height: '4.2mm', color: GREEN }} />
-          </span>
-        )}
-        <div style={{ lineHeight: 1.15, minWidth: 0 }}>
-          <div className="font-serif" style={{ color: '#fff', fontSize: '9pt', fontWeight: 700 }}>Hamzah Model College</div>
-          <div className="font-serif" style={{ color: GOLD, fontSize: '5.5pt', fontStyle: 'italic' }}>Success Here and Hereafter.</div>
-        </div>
+    <div style={abs({ left: '28mm', right, top })}>
+      <span style={{ display: 'inline-block', background: CARD_GREEN, color: '#fff', fontSize: '5.2pt', fontWeight: 700, padding: '0.4mm 1.8mm', borderRadius: '1mm', lineHeight: 1.3 }}>
+        {title}
+      </span>
+      <div style={{ background: PALE, color: '#000', fontSize: '7.5pt', fontWeight: 700, padding: '0.4mm 1.5mm', borderRadius: '1mm', lineHeight: 1.15, maxHeight: '7.4mm', overflow: 'hidden' }}>
+        {text}
       </div>
-      <div style={{ height: '0.8mm', background: GOLD }} />
-
-      <div style={{ display: 'flex', gap: '3mm', padding: '3mm' }}>
-        <div style={{ width: '22mm', height: '29.3mm', flexShrink: 0, background: '#f1f5f9', border: '0.3mm solid #cbd5e1', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-          {photo ? (
-            <img src={photo} alt={`Photo of ${r.full_name || 'user'}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-          ) : (
-            <User style={{ width: '8mm', height: '8mm', color: '#94a3b8' }} />
-          )}
-        </div>
-        <div style={{ minWidth: 0, flex: 1 }}>
-          <div className="font-serif" style={{ fontSize: '9pt', fontWeight: 700, color: '#0f172a', lineHeight: 1.15, maxHeight: '8.4mm', overflow: 'hidden' }}>
-            {r.full_name || 'No name'}
-          </div>
-          <div style={{ marginTop: '1.5mm' }}>
-            <div style={label}>{idLabel}</div>
-            <div style={value}>{idValue}</div>
-          </div>
-          {isStudent && (
-            <div style={{ marginTop: '1.2mm' }}>
-              <div style={label}>Class</div>
-              <div style={value}>{r.class_name || ''}</div>
-            </div>
-          )}
-          {isParent && kids && kids.length > 0 && (
-            <div style={{ marginTop: '1.2mm' }}>
-              <div style={label}>Parent or guardian of</div>
-              <div style={{ fontSize: '6.5pt', fontWeight: 600, color: '#0f172a', lineHeight: 1.2, maxHeight: '5.4mm', overflow: 'hidden' }}>
-                {kids.join(', ')}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-
-      <div style={{ position: 'absolute', left: '3mm', top: '46mm', width: '22mm', textAlign: 'center', fontSize: '6pt', fontWeight: 700, color: GREEN }}>
-        {ROLE_LABEL[r.role]}
-      </div>
-      {qr && (
-        <img src={qr} alt="QR code" style={{ position: 'absolute', right: '3mm', bottom: '2.5mm', width: '13mm', height: '13mm' }} />
-      )}
     </div>
   );
 }
 
-function CardBack({ s, signature, stamp }: { s: CardSettings; signature?: string; stamp?: string }) {
-    const logo = useSchoolLogo();
+function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; kids?: string[] }) {
+  const isStudent = r.role === 'student';
+  const isParent = r.role === 'parent';
+  const logo = useSchoolLogo();
+  const idLabel = isStudent ? 'Portal I.D:' : isParent ? 'Parent I.D:' : 'Staff I.D:';
+  const kind = isStudent ? 'STUDENT' : isParent ? 'PARENT' : 'STAFF';
+
   return (
     <div className="id-card" style={cardBox}>
-            <div style={{ background: GREEN, height: '8mm', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '2mm' }}>
-        {logo && <img src={logo} alt="School logo" style={{ width: '6mm', height: '6mm', objectFit: 'contain', background: '#fff', borderRadius: '50%' }} />}
-        <span className="font-serif" style={{ color: '#fff', fontSize: '8pt', fontWeight: 700 }}>Hamzah Model College</span>
-      </div>
-      <div style={{ height: '0.8mm', background: GOLD }} />
+      {logo && <img src={logo} alt="" style={abs({ right: '4mm', top: '17mm', width: '30mm', height: '30mm', objectFit: 'contain', opacity: 0.1 })} />}
 
-      <div style={{ padding: '2.5mm 4.5mm 0', textAlign: 'center', fontSize: '5.8pt', lineHeight: 1.35, color: '#1e293b' }}>
-        <p style={{ margin: 0 }}>
-          This card remains the property of <strong>HAMZAH MODEL COLLEGE</strong>. It is not transferable and
-          must be carried and shown on request while on school premises.
-        </p>
-        <p style={{ margin: '1mm 0 0' }}>
-          If found, please return it to {s.return_line.trim() || 'the school office'}.
-        </p>
-      </div>
-
-      <div style={{ position: 'absolute', left: 0, right: 0, top: '27.5mm', bottom: '2mm', padding: '0 5mm', display: 'flex', gap: '5mm', alignItems: 'flex-end' }}>
-        <div
-          style={{
-            width: '21mm',
-            height: '21mm',
-            flexShrink: 0,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            borderRadius: '50%',
-            border: stamp ? 'none' : '0.3mm dashed #94a3b8',
-          }}
-        >
-          {stamp ? (
-            <img src={stamp} alt="School stamp" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-          ) : (
-            <span style={{ fontSize: '5pt', color: '#94a3b8', textAlign: 'center' }}>School stamp</span>
-          )}
+      <div style={abs({ left: 0, right: 0, top: 0, height: '14mm', background: CARD_GREEN, borderBottom: `1mm solid ${CARD_GOLD}`, display: 'flex', alignItems: 'center', gap: '2mm', padding: '0 2.5mm' })}>
+        {logo && <img src={logo} alt="School logo" style={{ width: '11mm', height: '11mm', objectFit: 'contain', background: '#fff', borderRadius: '50%', border: `0.5mm solid ${CARD_GOLD}`, flexShrink: 0 }} />}
+        <div style={{ flex: 1, minWidth: 0, textAlign: 'center', borderLeft: '0.3mm solid #fff', paddingLeft: '2mm', lineHeight: 1.2 }}>
+          <div style={{ color: '#fff', fontSize: '9.5pt', fontWeight: 800, whiteSpace: 'nowrap' }}>HAMZAH MODEL COLLEGE</div>
+          <div className="font-serif" style={{ color: CARD_GOLD, fontSize: '7pt', fontWeight: 700, fontStyle: 'italic' }}>Success Here and Hereafter</div>
         </div>
-        <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <div style={{ height: '12mm', display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }}>
-            {signature && <img src={signature} alt="Signature" style={{ maxHeight: '12mm', maxWidth: '100%', objectFit: 'contain' }} />}
+      </div>
+
+      <div style={abs({ left: '3mm', top: '16.5mm', width: '22.5mm', height: '28mm', border: `0.6mm solid ${CARD_GREEN}`, borderRadius: '1.2mm', overflow: 'hidden', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
+        {photo ? (
+          <img src={photo} alt={`Photo of ${r.full_name || 'user'}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        ) : (
+          <User style={{ width: '8mm', height: '8mm', color: '#94a3b8' }} />
+        )}
+      </div>
+
+      <Field title={isStudent ? 'Student Name:' : 'Name:'} text={r.full_name || 'No name'} top="15.8mm" right="3mm" />
+      <Field
+        title={isStudent ? 'Class:' : isParent ? 'Parent of:' : 'Position:'}
+        text={isStudent ? r.class_name || '' : isParent ? (kids || []).join(', ') : ROLE_LABEL[r.role]}
+        top="27.2mm"
+        right="21mm"
+      />
+      <Field title={idLabel} text={r.id_number || r.admission_number || r.login_id || ''} top="37mm" right="21mm" />
+
+      {qr && (
+        <img src={qr} alt="QR code" style={abs({ right: '3mm', top: '29mm', width: '16mm', height: '16mm', padding: '0.8mm', background: '#fff', border: `0.5mm solid ${CARD_GREEN}`, borderRadius: '1.2mm' })} />
+      )}
+
+      <div style={abs({ left: 0, right: 0, bottom: 0, height: '7.5mm', background: CARD_GREEN, borderTop: `0.8mm solid ${CARD_GOLD}`, color: '#fff', fontSize: '9.5pt', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
+        — {kind} I.D CARD —
+      </div>
+    </div>
+  );
+}
+
+function CardBack({ s, role, signature, stamp }: { s: CardSettings; role: Role; signature?: string; stamp?: string }) {
+  const logo = useSchoolLogo();
+  const who = role === 'student' ? 'a bonafide student' : role === 'parent' ? 'a registered parent' : 'a bonafide staff member';
+  const title = s.signatory_title.startsWith('School') ? s.signatory_title : `School ${s.signatory_title}`;
+  const band: React.CSSProperties = { position: 'absolute', left: 0, right: 0, height: '4mm', background: CARD_GREEN };
+
+  return (
+    <div className="id-card" style={cardBox}>
+      {logo && <img src={logo} alt="" style={abs({ left: '23.8mm', top: '8mm', width: '38mm', height: '38mm', objectFit: 'contain', opacity: 0.08 })} />}
+      <div style={{ ...band, top: 0, borderBottom: `1.2mm solid ${CARD_GOLD}` }} />
+
+      <div className="font-serif" style={abs({ left: '4mm', right: '4mm', top: '7mm', textAlign: 'center', fontStyle: 'italic', fontWeight: 600, fontSize: '6.5pt', lineHeight: 1.3, color: '#000' })}>
+        This is to certify that the bearer of this ID Card is {who} of Hamzah Model College and is entitled to all the privileges and facilities of the school.
+      </div>
+
+      <div style={abs({ left: '14mm', right: '14mm', top: '19mm', height: '13mm', display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
+        {stamp ? (
+          <img src={stamp} alt="School stamp" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+        ) : (
+          <div className="font-serif" style={{ width: '100%', border: `0.8mm double ${BLUE}`, color: BLUE, textAlign: 'center', fontWeight: 700, lineHeight: 1.25, padding: '0.5mm' }}>
+            <div style={{ fontSize: '8pt' }}>HAMZAH MODEL COLLEGE</div>
+            <div style={{ fontSize: '6.5pt', fontStyle: 'italic' }}>Success Here and Hereafter</div>
+            {s.return_line.trim() && <div style={{ fontSize: '5.5pt' }}>{s.return_line}</div>}
           </div>
-          <div style={{ borderTop: '0.25mm solid #0f172a' }} />
-          {s.signatory_name.trim() && (
-            <div style={{ fontSize: '6.5pt', fontWeight: 700, color: '#0f172a', textAlign: 'center', lineHeight: 1.25, marginTop: '0.6mm' }}>
-              {s.signatory_name}
-            </div>
-          )}
-          <div style={{ fontSize: '6pt', color: '#334155', textAlign: 'center', lineHeight: 1.25 }}>{s.signatory_title}</div>
-        </div>
+        )}
       </div>
+
+      <div style={abs({ left: '22mm', right: '22mm', top: '32.5mm', height: '9mm', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '0.3mm solid #000' })}>
+        {signature && <img src={signature} alt="Signature" style={{ maxHeight: '9mm', maxWidth: '100%', objectFit: 'contain' }} />}
+      </div>
+      <div className="font-serif" style={abs({ left: '10mm', right: '10mm', top: '42mm', textAlign: 'center', color: '#000', lineHeight: 1.2 })}>
+        {s.signatory_name.trim() && <div style={{ fontSize: '6pt' }}>{s.signatory_name}</div>}
+        <div style={{ fontSize: '7.5pt', fontWeight: 700 }}>{title}</div>
+      </div>
+
+      <div style={{ ...band, bottom: 0, borderTop: `1.2mm solid ${CARD_GOLD}` }} />
     </div>
   );
 }
@@ -266,7 +247,7 @@ export default function IdCardsPage() {
     const { data: st } = await supabase.from('id_card_settings').select('*').eq('id', 1).maybeSingle();
     if (st) {
       setSettings({
-        signatory_title: st.signatory_title || 'Principal',
+        signatory_title: st.signatory_title || 'Proprietor',
         signatory_name: st.signatory_name || '',
         return_line: st.return_line || '',
         signature_path: st.signature_path || null,
@@ -454,7 +435,7 @@ export default function IdCardsPage() {
 
           <details className="rounded border border-slate-200 bg-white p-5">
             <summary className={`cursor-pointer font-serif text-lg font-semibold text-slate-900 ${FOCUS}`}>
-              Back of the card: signature, stamp and message
+              Back of the card: signature, stamp and address
             </summary>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div>
@@ -480,15 +461,14 @@ export default function IdCardsPage() {
                 <input id="sname" value={settings.signatory_name} onChange={(e) => setSettings({ ...settings, signatory_name: e.target.value })} className={INPUT} />
               </div>
               <div className="sm:col-span-2">
-                <label className={LABEL} htmlFor="ret">If found, return to (school address and phone)</label>
+                <label className={LABEL} htmlFor="ret">School address (printed in the stamp box)</label>
                 <input
                   id="ret"
                   value={settings.return_line}
                   onChange={(e) => setSettings({ ...settings, return_line: e.target.value })}
                   className={INPUT}
-                  placeholder="Hamzah Model College, street, town, Tel: 080..."
+                  placeholder="P.O. Box, town, state"
                 />
-                <p className="mt-1 text-xs text-slate-500">Left empty, the card says “the school office”.</p>
               </div>
 
               <div>
@@ -523,8 +503,7 @@ export default function IdCardsPage() {
                   {savingText && <Loader2 className="h-4 w-4 animate-spin" />} Save back of card
                 </button>
                 <p className="mt-2 text-xs text-slate-500">
-                  With no signature or stamp image, the card leaves a blank line and a dashed circle so you can
-                  sign and stamp by hand after printing.
+                  With no stamp image, the card prints a blue school box. With no signature image, it leaves a blank line to sign.
                 </p>
               </div>
             </div>
@@ -599,7 +578,7 @@ export default function IdCardsPage() {
                 {mode !== 'back' && (
                   <IdCard r={r} photo={r.photo_path ? urls[r.photo_path] : undefined} qr={qrs[r.id]} kids={kidsByParent[r.id]} />
                 )}
-                {mode !== 'front' && <CardBack s={settings} signature={signatureUrl} stamp={stampUrl} />}
+                {mode !== 'front' && <CardBack s={settings} role={r.role} signature={signatureUrl} stamp={stampUrl} />}
               </div>
             </div>
           ))}

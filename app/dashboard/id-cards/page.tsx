@@ -20,6 +20,7 @@ const CARD_GREEN = '#0b6b1f';
 const CARD_GOLD = '#f7cf0a';
 const PALE = 'rgba(220, 242, 220, 0.85)';
 const BLUE = '#10209a';
+const ADDRESS = '20, Ikeanobi Street, Islamic Estate, Kajola Titun, Ifo, Ogun State';
 const BUCKET = 'passports';
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
@@ -124,7 +125,7 @@ function Field({ title, text, top, right }: { title: string; text: string; top: 
   );
 }
 
-function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; kids?: string[] }) {
+function IdCard({ r, photo, qr, kids, address }: { r: Row; photo?: string; qr?: string; kids?: string[]; address: string }) {
   const isStudent = r.role === 'student';
   const isParent = r.role === 'parent';
   const logo = useSchoolLogo();
@@ -133,7 +134,7 @@ function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; k
 
   return (
     <div className="id-card" style={cardBox}>
-      {logo && <img src={logo} alt="" style={abs({ right: '4mm', top: '17mm', width: '30mm', height: '30mm', objectFit: 'contain', opacity: 0.1 })} />}
+      {logo && <img src={logo} alt="" style={abs({ right: '4mm', top: '16mm', width: '29mm', height: '29mm', objectFit: 'contain', opacity: 0.1 })} />}
 
       <div style={abs({ left: 0, right: 0, top: 0, height: '14mm', background: CARD_GREEN, borderBottom: `1mm solid ${CARD_GOLD}`, display: 'flex', alignItems: 'center', gap: '2mm', padding: '0 2.5mm' })}>
         {logo && <img src={logo} alt="School logo" style={{ width: '11mm', height: '11mm', objectFit: 'contain', background: '#fff', borderRadius: '50%', border: `0.5mm solid ${CARD_GOLD}`, flexShrink: 0 }} />}
@@ -143,7 +144,7 @@ function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; k
         </div>
       </div>
 
-      <div style={abs({ left: '3mm', top: '16.5mm', width: '22.5mm', height: '28mm', border: `0.6mm solid ${CARD_GREEN}`, borderRadius: '1.2mm', overflow: 'hidden', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
+      <div style={abs({ left: '3mm', top: '16mm', width: '22.5mm', height: '27.5mm', border: `0.6mm solid ${CARD_GREEN}`, borderRadius: '1.2mm', overflow: 'hidden', background: '#f1f5f9', display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
         {photo ? (
           <img src={photo} alt={`Photo of ${r.full_name || 'user'}`} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         ) : (
@@ -151,21 +152,22 @@ function IdCard({ r, photo, qr, kids }: { r: Row; photo?: string; qr?: string; k
         )}
       </div>
 
-      <Field title={isStudent ? 'Student Name:' : 'Name:'} text={r.full_name || 'No name'} top="15.8mm" right="3mm" />
+      <Field title={isStudent ? 'Student Name:' : 'Name:'} text={r.full_name || 'No name'} top="15mm" right="3mm" />
       <Field
         title={isStudent ? 'Class:' : isParent ? 'Parent of:' : 'Position:'}
         text={isStudent ? r.class_name || '' : isParent ? (kids || []).join(', ') : ROLE_LABEL[r.role]}
-        top="27.2mm"
+        top="24.8mm"
         right="21mm"
       />
-      <Field title={idLabel} text={r.id_number || r.admission_number || r.login_id || ''} top="37mm" right="21mm" />
+      <Field title={idLabel} text={r.id_number || r.admission_number || r.login_id || ''} top="34.5mm" right="21mm" />
 
       {qr && (
-        <img src={qr} alt="QR code" style={abs({ right: '3mm', top: '29mm', width: '16mm', height: '16mm', padding: '0.8mm', background: '#fff', border: `0.5mm solid ${CARD_GREEN}`, borderRadius: '1.2mm' })} />
+        <img src={qr} alt="QR code" style={abs({ right: '3mm', top: '27.5mm', width: '16mm', height: '16mm', padding: '0.8mm', background: '#fff', border: `0.5mm solid ${CARD_GREEN}`, borderRadius: '1.2mm' })} />
       )}
 
-      <div style={abs({ left: 0, right: 0, bottom: 0, height: '7.5mm', background: CARD_GREEN, borderTop: `0.8mm solid ${CARD_GOLD}`, color: '#fff', fontSize: '9.5pt', fontWeight: 800, display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
-        — {kind} I.D CARD —
+      <div style={abs({ left: 0, right: 0, bottom: 0, height: '9mm', background: CARD_GREEN, borderTop: `0.8mm solid ${CARD_GOLD}`, color: '#fff', textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center', lineHeight: 1.25, padding: '0 1.5mm' })}>
+        <div style={{ fontSize: '8.5pt', fontWeight: 800 }}>— {kind} I.D CARD —</div>
+        <div style={{ fontSize: '4.8pt' }}>{address}</div>
       </div>
     </div>
   );
@@ -186,14 +188,14 @@ function CardBack({ s, role, signature, stamp }: { s: CardSettings; role: Role; 
         This is to certify that the bearer of this ID Card is {who} of Hamzah Model College and is entitled to all the privileges and facilities of the school.
       </div>
 
-      <div style={abs({ left: '14mm', right: '14mm', top: '19mm', height: '13mm', display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
+      <div style={abs({ left: '10mm', right: '10mm', top: '18.5mm', height: '14mm', display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
         {stamp ? (
           <img src={stamp} alt="School stamp" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
         ) : (
           <div className="font-serif" style={{ width: '100%', border: `0.8mm double ${BLUE}`, color: BLUE, textAlign: 'center', fontWeight: 700, lineHeight: 1.25, padding: '0.5mm' }}>
             <div style={{ fontSize: '8pt' }}>HAMZAH MODEL COLLEGE</div>
             <div style={{ fontSize: '6.5pt', fontStyle: 'italic' }}>Success Here and Hereafter</div>
-            {s.return_line.trim() && <div style={{ fontSize: '5.5pt' }}>{s.return_line}</div>}
+            <div style={{ fontSize: '5pt' }}>{s.return_line.trim() || ADDRESS}</div>
           </div>
         )}
       </div>
@@ -461,13 +463,13 @@ export default function IdCardsPage() {
                 <input id="sname" value={settings.signatory_name} onChange={(e) => setSettings({ ...settings, signatory_name: e.target.value })} className={INPUT} />
               </div>
               <div className="sm:col-span-2">
-                <label className={LABEL} htmlFor="ret">School address (printed in the stamp box)</label>
+                <label className={LABEL} htmlFor="ret">School address (printed on the card)</label>
                 <input
                   id="ret"
                   value={settings.return_line}
                   onChange={(e) => setSettings({ ...settings, return_line: e.target.value })}
                   className={INPUT}
-                  placeholder="P.O. Box, town, state"
+                  placeholder={ADDRESS}
                 />
               </div>
 
@@ -576,7 +578,7 @@ export default function IdCardsPage() {
               </label>
               <div className="id-pair-cards">
                 {mode !== 'back' && (
-                  <IdCard r={r} photo={r.photo_path ? urls[r.photo_path] : undefined} qr={qrs[r.id]} kids={kidsByParent[r.id]} />
+                  <IdCard r={r} photo={r.photo_path ? urls[r.photo_path] : undefined} qr={qrs[r.id]} kids={kidsByParent[r.id]} address={settings.return_line.trim() || ADDRESS} />
                 )}
                 {mode !== 'front' && <CardBack s={settings} role={r.role} signature={signatureUrl} stamp={stampUrl} />}
               </div>

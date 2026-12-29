@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
-import { ChevronRight, GraduationCap, KeyRound, Loader2, LogOut, MapPin, Lock, User } from 'lucide-react';
+import { ChevronRight, Download, GraduationCap, KeyRound, Loader2, LogOut, MapPin, Lock, User } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { SchoolMark } from '@/lib/SchoolLogo';
 import { signOutFast } from '@/lib/signOut';
@@ -41,6 +41,12 @@ interface News {
   is_published?: boolean;
   published?: boolean;
 }
+interface Tile {
+  name: string;
+  note: string;
+  href: string;
+  Icon: typeof User;
+}
 
 const ROLE_LABEL: Record<Role, string> = {
   super_admin: 'Super administrator',
@@ -50,21 +56,20 @@ const ROLE_LABEL: Record<Role, string> = {
   parent: 'Parent',
 };
 
-const ADMIN = ['Lesson notes', 'Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'];
+const ADMIN = ['Lesson notes', 'Approvals', 'Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'];
 
-const SECTIONS: Record<Exclude<Role, 'student'>, string[]> = {
+const SECTIONS: Record<'super_admin' | 'admin' | 'parent', string[]> = {
   super_admin: ADMIN,
   admin: ADMIN,
-  teacher: ['Lesson notes', 'My classes', 'Assessments', 'Attendance'],
   parent: ['My child’s results', 'Attendance'],
 };
 
 const LINKS: Record<string, string> = {
   'Lesson notes': '/dashboard/lesson-notes',
+  Approvals: '/dashboard/approvals',
   'Users and roles': '/dashboard/users',
   Assessments: '/dashboard/assessments',
   'Teachers and classes': '/dashboard/classes',
-  'My classes': '/dashboard/my-classes',
   'Passport photos': '/dashboard/photos',
   'ID cards': '/dashboard/id-cards',
   'Website content': '/dashboard/website',
@@ -78,7 +83,7 @@ function linkFor(name: string, role: Role): string | undefined {
   return LINKS[name];
 }
 
-const STUDENT_TILES = [
+const STUDENT_TILES: Tile[] = [
   { name: 'Tests and exams', note: 'Enter a code or see your list', href: '/dashboard/my-tests', Icon: KeyRound },
   { name: 'My results', note: 'Released scores and corrections', href: '/dashboard/my-tests', Icon: GraduationCap },
   { name: 'My attendance', note: 'Days present and late', href: '/dashboard/my-attendance', Icon: MapPin },
@@ -86,7 +91,16 @@ const STUDENT_TILES = [
   { name: 'CBT practice', note: 'Coming soon', href: '', Icon: Lock },
 ];
 
-function StudentHome({ profile }: { profile: Profile }) {
+const TEACHER_TILES: Tile[] = [
+  { name: 'Lesson notes', note: 'Write and view your notes', href: '/dashboard/lesson-notes', Icon: Download },
+  { name: 'My classes', note: 'Your classes and students', href: '/dashboard/my-classes', Icon: User },
+  { name: 'Assessments', note: 'Tests, exams and marking', href: '/dashboard/assessments', Icon: KeyRound },
+  { name: 'Attendance', note: 'Scan or mark your class', href: '/dashboard/attendance', Icon: MapPin },
+  { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
+];
+
+function Home({ profile }: { profile: Profile }) {
+  const isStudent = profile.role === 'student';
   const [photo, setPhoto] = useState('');
   const [today, setToday] = useState('');
   const [teacher, setTeacher] = useState('');
@@ -101,7 +115,9 @@ function StudentHome({ profile }: { profile: Profile }) {
         month: 'long',
       })
     );
-    supabase.rpc('my_class_teacher').then(({ data }) => setTeacher(data || ''));
+    if (isStudent) {
+      supabase.rpc('my_class_teacher').then(({ data }) => setTeacher(data || ''));
+    }
     supabase
       .from('announcements')
       .select('*')
@@ -115,8 +131,10 @@ function StudentHome({ profile }: { profile: Profile }) {
       .from('passports')
       .createSignedUrl(profile.photo_path, 3600)
       .then(({ data }) => setPhoto(data?.signedUrl || ''));
-  }, [profile.photo_path]);
+  }, [profile.photo_path, isStudent]);
 
+  const subtitle = isStudent ? profile.class_name || 'No class yet' : ROLE_LABEL[profile.role];
+  const tiles = isStudent ? STUDENT_TILES : TEACHER_TILES;
   const details = [
     ['Full name', profile.full_name || 'Not set'],
     ['Portal ID', profile.admission_number || profile.login_id || 'Not set'],
@@ -138,27 +156,31 @@ function StudentHome({ profile }: { profile: Profile }) {
             </div>
           )}
           <div className="min-w-0">
-            <h1 className="font-serif text-xl font-semibold">{profile.full_name || 'Student'}</h1>
-            <p className="mt-1 text-sm text-green-100">{profile.class_name || 'No class yet'}</p>
+            <h1 className="font-serif text-xl font-semibold">{profile.full_name || ROLE_LABEL[profile.role]}</h1>
+            <p className="mt-1 text-sm text-green-100">{subtitle}</p>
           </div>
         </div>
       </section>
 
-      <TermInfo role="student" />
+      <TermInfo role={profile.role} />
 
-      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">My details</h2>
-      <dl className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">
-        {details.map(([label, value]) => (
-          <div key={label} className="flex justify-between gap-4 py-3 text-sm">
-            <dt className="text-slate-500">{label}</dt>
-            <dd className="text-right font-medium text-slate-900">{value}</dd>
-          </div>
-        ))}
-      </dl>
+      {isStudent && (
+        <>
+          <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">My details</h2>
+          <dl className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">
+            {details.map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-4 py-3 text-sm">
+                <dt className="text-slate-500">{label}</dt>
+                <dd className="text-right font-medium text-slate-900">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </>
+      )}
 
       <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Menu</h2>
       <div className="mt-3 grid grid-cols-2 gap-3">
-        {STUDENT_TILES.map(({ name, note, href, Icon }) => {
+        {tiles.map(({ name, note, href, Icon }) => {
           const body = (
             <>
               <div className="flex items-center justify-between">
@@ -233,10 +255,6 @@ export default function DashboardPage() {
     };
   }, [router]);
 
-  function signOut() {
-    signOutFast();
-  }
-
   return (
     <div
       className={`${serif.variable} ${sans.variable} min-h-screen bg-stone-50 text-slate-700`}
@@ -252,7 +270,7 @@ export default function DashboardPage() {
           </Link>
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => signOutFast()}
             className={`inline-flex shrink-0 items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 ${FOCUS}`}
           >
             <LogOut className="h-4 w-4" /> Sign out
@@ -280,9 +298,11 @@ export default function DashboardPage() {
           </p>
         )}
 
-        {status === 'ready' && profile && profile.role === 'student' && <StudentHome profile={profile} />}
+        {status === 'ready' && profile && (profile.role === 'student' || profile.role === 'teacher') && (
+          <Home profile={profile} />
+        )}
 
-        {status === 'ready' && profile && profile.role !== 'student' && (
+        {status === 'ready' && profile && profile.role !== 'student' && profile.role !== 'teacher' && (
           <>
             <h1 className="font-serif text-3xl font-semibold text-slate-900">
               Welcome{profile.full_name ? `, ${profile.full_name}` : ''}
@@ -296,7 +316,7 @@ export default function DashboardPage() {
 
             <h2 className="mt-10 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {SECTIONS[profile.role as Exclude<Role, 'student'>].map((name) => {
+              {SECTIONS[profile.role as 'super_admin' | 'admin' | 'parent'].map((name) => {
                 const href = linkFor(name, profile.role);
                 return href ? (
                   <Link

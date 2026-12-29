@@ -8,6 +8,7 @@ import { ArrowLeft, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { toAuthEmail } from '@/lib/loginId';
 import { SchoolMark } from '@/lib/SchoolLogo';
+import { clearLocalSession } from '@/lib/signOut';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -40,8 +41,14 @@ export default function LoginPage() {
     router.prefetch('/dashboard');
   }, [router]);
 
-  // Already signed in? Go straight to the dashboard.
+  // Already signed in? Go straight to the dashboard. But right after signing out, show the empty form.
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('out')) {
+      clearLocalSession();
+      window.history.replaceState(null, '', '/login');
+      return;
+    }
     supabase.auth.getSession().then(({ data }) => {
       if (data.session) router.replace('/dashboard');
     });

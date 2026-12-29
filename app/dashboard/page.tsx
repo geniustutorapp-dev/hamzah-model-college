@@ -112,9 +112,22 @@ export default function DashboardPage() {
     };
   }, [router]);
 
-  async function signOut() {
-    await supabase.auth.signOut();
-    router.replace('/login');
+    // Leave straight away. Clearing this device's sign-in does not wait on the network.
+  function signOut() {
+    try {
+      supabase.auth.signOut({ scope: 'local' });
+    } catch {
+      // ignore
+    }
+    try {
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('sb-'))
+        .forEach((k) => localStorage.removeItem(k));
+      sessionStorage.clear();
+    } catch {
+      // storage unavailable
+    }
+    window.location.replace('/login');
   }
 
   return (

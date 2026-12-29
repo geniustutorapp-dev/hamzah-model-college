@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
-import { ChevronRight, GraduationCap, KeyRound, Loader2, LogOut, MapPin, Lock } from 'lucide-react';
+import { ChevronRight, GraduationCap, KeyRound, Loader2, LogOut, MapPin, Lock, User } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { SchoolMark } from '@/lib/SchoolLogo';
 
@@ -29,6 +29,15 @@ interface Profile {
   role: Role;
   must_change_password: boolean;
   is_active: boolean;
+}
+interface News {
+  id: string;
+  title?: string;
+  body?: string;
+  content?: string;
+  message?: string;
+  is_published?: boolean;
+  published?: boolean;
 }
 
 const ROLE_LABEL: Record<Role, string> = {
@@ -68,8 +77,9 @@ function linkFor(name: string, role: Role): string | undefined {
 
 const STUDENT_TILES = [
   { name: 'Tests and exams', note: 'Enter a code or see your list', href: '/dashboard/my-tests', Icon: KeyRound },
+  { name: 'My results', note: 'Released scores and corrections', href: '/dashboard/my-tests', Icon: GraduationCap },
   { name: 'My attendance', note: 'Days present and late', href: '/dashboard/my-attendance', Icon: MapPin },
-  { name: 'My results', note: 'Coming soon', href: '', Icon: GraduationCap },
+  { name: 'School fees', note: 'Coming soon', href: '', Icon: Lock },
   { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
   { name: 'CBT practice', note: 'Coming soon', href: '', Icon: Lock },
 ];
@@ -77,6 +87,8 @@ const STUDENT_TILES = [
 function StudentHome({ profile }: { profile: Profile }) {
   const [photo, setPhoto] = useState('');
   const [today, setToday] = useState('');
+  const [teacher, setTeacher] = useState('');
+  const [news, setNews] = useState<News[]>([]);
 
   useEffect(() => {
     setToday(
@@ -87,12 +99,29 @@ function StudentHome({ profile }: { profile: Profile }) {
         month: 'long',
       })
     );
+    supabase.rpc('my_class_teacher').then(({ data }) => setTeacher(data || ''));
+    supabase
+      .from('announcements')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(3)
+      .then(({ data }) =>
+        setNews(((data || []) as News[]).filter((n) => n.is_published !== false && n.published !== false))
+      );
     if (!profile.photo_path) return;
     supabase.storage
       .from('passports')
       .createSignedUrl(profile.photo_path, 3600)
       .then(({ data }) => setPhoto(data?.signedUrl || ''));
   }, [profile.photo_path]);
+
+  const details = [
+    ['Full name', profile.full_name || 'Not set'],
+    ['Portal ID', profile.admission_number || profile.login_id || 'Not set'],
+    ['Class', profile.class_name || 'No class yet'],
+    ['Class teacher', teacher || 'Not set yet'],
+    ['School fees', 'Not added yet'],
+  ];
 
   return (
     <>
@@ -101,22 +130,31 @@ function StudentHome({ profile }: { profile: Profile }) {
         <div className="mt-3 flex items-center gap-4">
           {photo ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={photo} alt="Your passport" className="h-16 w-16 shrink-0 rounded-full object-cover" />
+            <img src={photo} alt="Your passport" className="h-24 w-24 shrink-0 rounded-xl object-cover" style={{ border: `3px solid ${GOLD}` }} />
           ) : (
-            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/15 font-serif text-2xl">
-              {(profile.full_name || 'S').charAt(0).toUpperCase()}
+            <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-xl bg-white/15">
+              <User className="h-10 w-10" />
             </div>
           )}
           <div className="min-w-0">
             <h1 className="font-serif text-xl font-semibold">{profile.full_name || 'Student'}</h1>
             <p className="mt-1 text-sm text-green-100">{profile.class_name || 'No class yet'}</p>
-            <p className="text-xs text-green-100">{profile.admission_number || profile.login_id}</p>
           </div>
         </div>
       </section>
 
+      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">My details</h2>
+      <dl className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">
+        {details.map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4 py-3 text-sm">
+            <dt className="text-slate-500">{label}</dt>
+            <dd className="text-right font-medium text-slate-900">{value}</dd>
+          </div>
+        ))}
+      </dl>
+
       <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Menu</h2>
-      <div className="mt-4 grid grid-cols-2 gap-3">
+      <div className="mt-3 grid grid-cols-2 gap-3">
         {STUDENT_TILES.map(({ name, note, href, Icon }) => {
           const body = (
             <>
@@ -144,6 +182,15 @@ function StudentHome({ profile }: { profile: Profile }) {
           );
         })}
       </div>
+
+      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Announcements</h2>
+      {news.length === 0 && <p className="mt-2 text-sm text-slate-500">No announcements yet.</p>}
+      {news.map((n) => (
+        <article key={n.id} className="mt-3 rounded-xl border border-slate-200 bg-white p-4">
+          <p className="text-sm font-semibold text-slate-900">{n.title || 'Notice'}</p>
+          <p className="mt-1 text-sm text-slate-600">{n.body || n.content || n.message}</p>
+        </article>
+      ))}
     </>
   );
 }
@@ -217,7 +264,7 @@ export default function DashboardPage() {
             <LogOut className="h-4 w-4" /> Sign out
           </button>
         </div>
-        {profile && profile.role !== 'student' && <div className="h-1" style={{ backgroundColor: GOLD }} />}
+        <div className="h-1" style={{ backgroundColor: GOLD }} />
       </header>
 
       <main className="mx-auto max-w-5xl px-5 py-8 sm:px-8">

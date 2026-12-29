@@ -35,9 +35,10 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [year, setYear] = useState(2026);
 
-  useEffect(() => {
+    useEffect(() => {
     setYear(new Date().getFullYear());
-  }, []);
+    router.prefetch('/dashboard');
+  }, [router]);
 
   // Already signed in? Go straight to the dashboard.
   useEffect(() => {

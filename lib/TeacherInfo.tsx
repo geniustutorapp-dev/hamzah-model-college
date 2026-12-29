@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 type Row = { kind: string; class_name: string; subject: string };
 type Test = { id: string; title: string; class_name: string };
 type Approval = { assessment_id: string; status: string; comment: string };
+type Note = { id: string; week: number; subject: string; class_name: string; status: string; comment: string };
 
 const CARD = 'rounded-xl border border-slate-200 bg-white p-4 text-sm';
 const HEAD = 'text-xs font-semibold uppercase tracking-wide text-slate-500';
@@ -16,11 +17,29 @@ const BADGE: Record<string, string> = {
   pending: 'bg-amber-100 text-amber-900',
 };
 
+function Item({ title, sub, status, comment }: { title: string; sub: string; status: string; comment?: string }) {
+  return (
+    <div className="py-3">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="font-semibold text-slate-900">{title}</p>
+          <p className="text-xs text-slate-500">{sub}</p>
+        </div>
+        <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold capitalize ${BADGE[status] || BADGE.pending}`}>
+          {status}
+        </span>
+      </div>
+      {comment && <p className="mt-2 text-xs text-slate-600">Comment: {comment}</p>}
+    </div>
+  );
+}
+
 export default function TeacherInfo() {
   const [me, setMe] = useState<Record<string, string>>({});
   const [rows, setRows] = useState<Row[]>([]);
   const [tests, setTests] = useState<Test[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [notes, setNotes] = useState<Note[]>([]);
 
   useEffect(() => {
     async function load() {
@@ -34,6 +53,9 @@ export default function TeacherInfo() {
         .order('created_at', { ascending: false }).limit(10)
         .then((r) => setTests((r.data || []) as Test[]));
       supabase.from('assessment_approvals').select('*').then((r) => setApprovals((r.data || []) as Approval[]));
+      supabase.from('lesson_notes').select('*').like('path', `${id}/%`)
+        .order('created_at', { ascending: false }).limit(10)
+        .then((r) => setNotes((r.data || []) as Note[]));
     }
     load();
   }, []);
@@ -85,22 +107,19 @@ export default function TeacherInfo() {
           <div className="divide-y divide-slate-100">
             {tests.map((t) => {
               const a = approvals.find((x) => x.assessment_id === t.id);
-              const status = a?.status || 'pending';
-              return (
-                <div key={t.id} className="py-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
-                      <p className="font-semibold text-slate-900">{t.title}</p>
-                      <p className="text-xs text-slate-500">{t.class_name}</p>
-                    </div>
-                    <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-semibold capitalize ${BADGE[status] || BADGE.pending}`}>
-                      {status}
-                    </span>
-                  </div>
-                  {a?.comment && <p className="mt-2 text-xs text-slate-600">Comment: {a.comment}</p>}
-                </div>
-              );
+              return <Item key={t.id} title={t.title} sub={t.class_name} status={a?.status || 'pending'} comment={a?.comment} />;
             })}
+          </div>
+        </section>
+      )}
+
+      {notes.length > 0 && (
+        <section className={CARD}>
+          <h3 className={HEAD}>Lesson note approval</h3>
+          <div className="divide-y divide-slate-100">
+            {notes.map((n) => (
+              <Item key={n.id} title={`Week ${n.week}: ${n.subject}`} sub={n.class_name} status={n.status || 'pending'} comment={n.comment} />
+            ))}
           </div>
         </section>
       )}

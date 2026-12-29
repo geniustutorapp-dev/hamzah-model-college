@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
-import { GraduationCap, Loader2, LogOut } from 'lucide-react';
+import { ChevronRight, GraduationCap, KeyRound, Loader2, LogOut, MapPin, Lock } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { SchoolMark } from '@/lib/SchoolLogo';
 
@@ -12,6 +12,7 @@ const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', dis
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
 const GREEN = '#14532d';
+const DARK = '#0c3b21';
 const GOLD = '#c9a227';
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
@@ -22,6 +23,9 @@ interface Profile {
   full_name: string | null;
   email: string | null;
   login_id: string | null;
+  admission_number: string | null;
+  class_name: string | null;
+  photo_path: string | null;
   role: Role;
   must_change_password: boolean;
   is_active: boolean;
@@ -35,19 +39,18 @@ const ROLE_LABEL: Record<Role, string> = {
   parent: 'Parent',
 };
 
-// Coming-soon sections per role. Replace with real links as each module is built.
-const SECTIONS: Record<Role, string[]> = {
-  super_admin: ['Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'],
-  admin: ['Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'],
+const ADMIN = ['Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'];
+
+const SECTIONS: Record<Exclude<Role, 'student'>, string[]> = {
+  super_admin: ADMIN,
+  admin: ADMIN,
   teacher: ['My classes', 'Assessments', 'Attendance'],
-  student: ['My results', 'Tests and exams', 'Attendance', 'Timetable', 'CBT practice'],
   parent: ['My child’s results', 'Attendance', 'School fees'],
 };
 
 const LINKS: Record<string, string> = {
   'Users and roles': '/dashboard/users',
   Assessments: '/dashboard/assessments',
-  'Tests and exams': '/dashboard/my-tests',
   'Teachers and classes': '/dashboard/classes',
   'My classes': '/dashboard/my-classes',
   'Passport photos': '/dashboard/photos',
@@ -56,12 +59,93 @@ const LINKS: Record<string, string> = {
   Announcements: '/dashboard/website?tab=news',
 };
 
-// Attendance opens a different page depending on who is signed in
 function linkFor(name: string, role: Role): string | undefined {
   if (name === 'Attendance') {
-    return role === 'student' || role === 'parent' ? '/dashboard/my-attendance' : '/dashboard/attendance';
+    return role === 'parent' ? '/dashboard/my-attendance' : '/dashboard/attendance';
   }
   return LINKS[name];
+}
+
+const STUDENT_TILES = [
+  { name: 'Tests and exams', note: 'Enter a code or see your list', href: '/dashboard/my-tests', Icon: KeyRound },
+  { name: 'My attendance', note: 'Days present and late', href: '/dashboard/my-attendance', Icon: MapPin },
+  { name: 'My results', note: 'Coming soon', href: '', Icon: GraduationCap },
+  { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
+  { name: 'CBT practice', note: 'Coming soon', href: '', Icon: Lock },
+];
+
+function StudentHome({ profile }: { profile: Profile }) {
+  const [photo, setPhoto] = useState('');
+  const [today, setToday] = useState('');
+
+  useEffect(() => {
+    setToday(
+      new Date().toLocaleDateString('en-GB', {
+        timeZone: 'Africa/Lagos',
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+      })
+    );
+    if (!profile.photo_path) return;
+    supabase.storage
+      .from('passports')
+      .createSignedUrl(profile.photo_path, 3600)
+      .then(({ data }) => setPhoto(data?.signedUrl || ''));
+  }, [profile.photo_path]);
+
+  return (
+    <>
+      <section className="rounded-2xl p-5 text-white" style={{ backgroundColor: DARK }}>
+        <p className="min-h-4 text-xs text-green-100">{today}</p>
+        <div className="mt-3 flex items-center gap-4">
+          {photo ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photo} alt="Your passport" className="h-16 w-16 shrink-0 rounded-full object-cover" />
+          ) : (
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-white/15 font-serif text-2xl">
+              {(profile.full_name || 'S').charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0">
+            <h1 className="font-serif text-xl font-semibold">{profile.full_name || 'Student'}</h1>
+            <p className="mt-1 text-sm text-green-100">{profile.class_name || 'No class yet'}</p>
+            <p className="text-xs text-green-100">{profile.admission_number || profile.login_id}</p>
+          </div>
+        </div>
+      </section>
+
+      <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">Menu</h2>
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        {STUDENT_TILES.map(({ name, note, href, Icon }) => {
+          const body = (
+            <>
+              <div className="flex items-center justify-between">
+                <span
+                  className="flex h-10 w-10 items-center justify-center rounded-lg"
+                  style={{ backgroundColor: href ? '#dcfce7' : '#f1f5f9', color: href ? GREEN : '#64748b' }}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                {href && <ChevronRight className="h-4 w-4 text-slate-400" />}
+              </div>
+              <p className="mt-3 text-sm font-semibold text-slate-900">{name}</p>
+              <p className="mt-1 text-xs text-slate-500">{note}</p>
+            </>
+          );
+          return href ? (
+            <Link key={name} href={href} className={`rounded-xl border border-slate-200 bg-white p-4 ${FOCUS}`}>
+              {body}
+            </Link>
+          ) : (
+            <div key={name} className="rounded-xl border border-slate-200 bg-white p-4">
+              {body}
+            </div>
+          );
+        })}
+      </div>
+    </>
+  );
 }
 
 export default function DashboardPage() {
@@ -79,25 +163,12 @@ export default function DashboardPage() {
         router.replace('/login');
         return;
       }
-      const { data: row, error } = await supabase
-        .from('profiles')
-        .select('id, full_name, email, login_id, role, must_change_password, is_active')
-        .eq('id', user.id)
-        .maybeSingle();
+      const { data: row, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
       if (!active) return;
-      if (error || !row) {
-        setStatus('no-profile');
-        return;
-      }
+      if (error || !row) return setStatus('no-profile');
       const p = row as Profile;
-      if (p.is_active === false) {
-        setStatus('disabled');
-        return;
-      }
-      if (p.must_change_password) {
-        router.replace('/change-password');
-        return;
-      }
+      if (p.is_active === false) return setStatus('disabled');
+      if (p.must_change_password) return router.replace('/change-password');
       setProfile(p);
       setStatus('ready');
     }
@@ -112,20 +183,15 @@ export default function DashboardPage() {
     };
   }, [router]);
 
-    // Leave straight away. Clearing this device's sign-in does not wait on the network.
   function signOut() {
     try {
       supabase.auth.signOut({ scope: 'local' });
-    } catch {
-      // ignore
-    }
-    try {
       Object.keys(localStorage)
         .filter((k) => k.startsWith('sb-'))
         .forEach((k) => localStorage.removeItem(k));
       sessionStorage.clear();
     } catch {
-      // storage unavailable
+      // ignore
     }
     window.location.replace('/login');
   }
@@ -146,15 +212,15 @@ export default function DashboardPage() {
           <button
             type="button"
             onClick={signOut}
-            className={`inline-flex items-center gap-2 rounded border border-slate-300 px-4 py-2 text-sm font-medium text-slate-800 hover:bg-slate-100 ${FOCUS}`}
+            className={`inline-flex shrink-0 items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 ${FOCUS}`}
           >
             <LogOut className="h-4 w-4" /> Sign out
           </button>
         </div>
-        <div className="h-1" style={{ backgroundColor: GOLD }} />
+        {profile && profile.role !== 'student' && <div className="h-1" style={{ backgroundColor: GOLD }} />}
       </header>
 
-      <main className="mx-auto max-w-5xl px-5 py-12 sm:px-8">
+      <main className="mx-auto max-w-5xl px-5 py-8 sm:px-8">
         {status === 'loading' && (
           <p className="flex items-center gap-3 text-slate-600">
             <Loader2 className="h-5 w-5 animate-spin" /> Loading your portal
@@ -162,34 +228,22 @@ export default function DashboardPage() {
         )}
 
         {status === 'no-profile' && (
-          <div className="max-w-xl rounded border border-amber-300 bg-amber-50 p-6">
-            <h1 className="font-serif text-2xl font-semibold text-slate-900">Account not set up yet</h1>
-            <p className="mt-2">
-              You are signed in, but your profile was not found. Contact the school office, or run the
-              profiles SQL in Supabase if you are the administrator.
-            </p>
-            <button
-              type="button"
-              onClick={signOut}
-              className={`mt-5 rounded px-5 py-2.5 text-sm font-semibold text-white ${FOCUS}`}
-              style={{ backgroundColor: GREEN }}
-            >
-              Sign out
-            </button>
-          </div>
+          <p className="rounded border border-amber-300 bg-amber-50 p-5">
+            Your profile was not found. Contact the school office.
+          </p>
         )}
 
         {status === 'disabled' && (
-          <div className="max-w-xl rounded border border-red-200 bg-red-50 p-6">
-            <h1 className="font-serif text-2xl font-semibold text-slate-900">Account disabled</h1>
-            <p className="mt-2">This account has been switched off. Contact the school office.</p>
-          </div>
+          <p className="rounded border border-red-200 bg-red-50 p-5">
+            This account has been switched off. Contact the school office.
+          </p>
         )}
 
-        {status === 'ready' && profile && (
+        {status === 'ready' && profile && profile.role === 'student' && <StudentHome profile={profile} />}
+
+        {status === 'ready' && profile && profile.role !== 'student' && (
           <>
-            <div className="mb-3 h-[3px] w-14" style={{ backgroundColor: GOLD }} />
-            <h1 className="font-serif text-3xl font-semibold text-slate-900 sm:text-4xl">
+            <h1 className="font-serif text-3xl font-semibold text-slate-900">
               Welcome{profile.full_name ? `, ${profile.full_name}` : ''}
             </h1>
             <p className="mt-2 text-slate-600">
@@ -197,29 +251,27 @@ export default function DashboardPage() {
               {profile.login_id || profile.email ? ` (${profile.login_id || profile.email})` : ''}
             </p>
 
-            <h2 className="mt-12 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
+            <h2 className="mt-10 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              {SECTIONS[profile.role].map((name) =>
-                linkFor(name, profile.role) ? (
+              {SECTIONS[profile.role as Exclude<Role, 'student'>].map((name) => {
+                const href = linkFor(name, profile.role);
+                return href ? (
                   <Link
                     key={name}
-                    href={linkFor(name, profile.role) as string}
-                    className={`flex items-center justify-between rounded border-2 bg-white p-5 hover:bg-stone-50 ${FOCUS}`}
+                    href={href}
+                    className={`flex items-center justify-between rounded border-2 bg-white p-5 ${FOCUS}`}
                     style={{ borderColor: GOLD }}
                   >
                     <span className="font-medium text-slate-900">{name}</span>
                     <span className="text-xs font-semibold" style={{ color: GREEN }}>Open</span>
                   </Link>
                 ) : (
-                  <div
-                    key={name}
-                    className="flex items-center justify-between rounded border border-slate-200 bg-white p-5"
-                  >
+                  <div key={name} className="flex items-center justify-between rounded border border-slate-200 bg-white p-5">
                     <span className="font-medium text-slate-900">{name}</span>
                     <span className="text-xs text-slate-500">Coming soon</span>
                   </div>
-                )
-              )}
+                );
+              })}
             </div>
           </>
         )}

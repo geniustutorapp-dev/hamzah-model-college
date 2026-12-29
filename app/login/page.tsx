@@ -60,18 +60,8 @@ export default function LoginPage() {
         setLoading(false);
         return;
       }
-      const { data: sess } = await supabase.auth.getSession();
-      const uid = sess.session?.user.id;
-      let mustChange = false;
-      if (uid) {
-        const { data: prof } = await supabase
-          .from('profiles')
-          .select('must_change_password')
-          .eq('id', uid)
-          .maybeSingle();
-        mustChange = !!prof?.must_change_password;
-      }
-      router.replace(mustChange ? '/change-password' : '/dashboard');
+            // The dashboard sends people with a temporary password to choose a new one.
+      router.replace('/dashboard');
     } catch {
       setError('Could not reach the server. Check your internet connection.');
       setLoading(false);

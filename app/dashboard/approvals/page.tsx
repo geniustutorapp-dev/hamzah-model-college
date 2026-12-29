@@ -38,8 +38,10 @@ export default function ApprovalsPage() {
     load();
   }, []);
 
-  async function decide(id: string, value: string) {
-    const { error } = await supabase.from('assessment_approvals').upsert({ assessment_id: id, status: value, comment: comments[id] || '' });
+  async function decide(test: Test, value: 'approved' | 'rejected') {
+    const action = value === 'approved' ? 'Approve' : 'Reject';
+    if (!window.confirm(`${action} ${test.title}, ${test.class_name}?`)) return;
+    const { error } = await supabase.from('assessment_approvals').upsert({ assessment_id: test.id, status: value, comment: comments[test.id] || '' });
     if (error) return setMessage('Only the super admin can approve. ' + error.message);
     load();
   }
@@ -85,8 +87,8 @@ export default function ApprovalsPage() {
           ))}
           <input className="w-full rounded border border-slate-300 p-3" placeholder="Comment (optional)" value={comments[t.id] || ''} onChange={(e) => setComments({ ...comments, [t.id]: e.target.value })} />
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => decide(t.id, 'approved')} className="rounded bg-green-900 p-2 text-white">Approve</button>
-            <button type="button" onClick={() => decide(t.id, 'rejected')} className="rounded border border-red-300 p-2 text-red-700">Reject</button>
+            <button type="button" onClick={() => decide(t, 'approved')} className="rounded bg-green-900 p-2 text-white">Approve</button>
+            <button type="button" onClick={() => decide(t, 'rejected')} className="rounded border border-red-300 p-2 text-red-700">Reject</button>
           </div>
         </div>
       ))}

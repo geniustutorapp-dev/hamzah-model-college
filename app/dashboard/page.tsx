@@ -9,6 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { SchoolMark } from '@/lib/SchoolLogo';
 import { signOutFast } from '@/lib/signOut';
 import TermInfo from '@/lib/TermInfo';
+import { Today } from '@/lib/dates';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -101,22 +102,9 @@ const TEACHER_TILES: Tile[] = [
 ];
 
 function Hero({ title, subtitle, photo }: { title: string; subtitle: string; photo: string }) {
-  const [today, setToday] = useState('');
-
-  useEffect(() => {
-    setToday(
-      new Date().toLocaleDateString('en-GB', {
-        timeZone: 'Africa/Lagos',
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long',
-      })
-    );
-  }, []);
-
   return (
     <section className="rounded-2xl p-5 text-white" style={{ backgroundColor: DARK }}>
-      <p className="min-h-4 text-xs text-green-100">{today}</p>
+      <p className="min-h-4 text-xs text-green-100"><Today /></p>
       <div className="mt-3 flex items-center gap-4">
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element

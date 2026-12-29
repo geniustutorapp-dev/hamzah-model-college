@@ -53,8 +53,10 @@ export default function LessonNotesPage() {
     load();
   }
 
-  async function review(id: string, status: string) {
-    const { error } = await supabase.from('lesson_notes').update({ status, comment: comments[id] || '' }).eq('id', id);
+  async function review(note: Note, status: 'approved' | 'rejected') {
+    const action = status === 'approved' ? 'Approve' : 'Reject';
+    if (!window.confirm(`${action} Week ${note.week}: ${note.subject}, ${note.class_name}?`)) return;
+    const { error } = await supabase.from('lesson_notes').update({ status, comment: comments[note.id] || '' }).eq('id', note.id);
     setMessage(error ? error.message : 'Saved');
     load();
   }
@@ -103,8 +105,8 @@ export default function LessonNotesPage() {
             <>
               <input className={BOX} placeholder="Comment (optional)" value={comments[n.id] || ''} onChange={(e) => setComments({ ...comments, [n.id]: e.target.value })} />
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => review(n.id, 'approved')} className="rounded bg-green-900 p-2 text-white">Approve</button>
-                <button type="button" onClick={() => review(n.id, 'rejected')} className="rounded border border-red-300 p-2 text-red-700">Reject</button>
+                <button type="button" onClick={() => review(n, 'approved')} className="rounded bg-green-900 p-2 text-white">Approve</button>
+                <button type="button" onClick={() => review(n, 'rejected')} className="rounded border border-red-300 p-2 text-red-700">Reject</button>
               </div>
             </>
           )}

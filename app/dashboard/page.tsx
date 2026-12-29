@@ -7,6 +7,7 @@ import { Source_Serif_4, Public_Sans } from 'next/font/google';
 import { ChevronRight, GraduationCap, KeyRound, Loader2, LogOut, MapPin, Lock, User } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { SchoolMark } from '@/lib/SchoolLogo';
+import TermInfo from '@/lib/TermInfo';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -54,7 +55,7 @@ const SECTIONS: Record<Exclude<Role, 'student'>, string[]> = {
   super_admin: ADMIN,
   admin: ADMIN,
   teacher: ['My classes', 'Assessments', 'Attendance'],
-  parent: ['My child’s results', 'Attendance', 'School fees'],
+  parent: ['My child’s results', 'Attendance'],
 };
 
 const LINKS: Record<string, string> = {
@@ -79,7 +80,6 @@ const STUDENT_TILES = [
   { name: 'Tests and exams', note: 'Enter a code or see your list', href: '/dashboard/my-tests', Icon: KeyRound },
   { name: 'My results', note: 'Released scores and corrections', href: '/dashboard/my-tests', Icon: GraduationCap },
   { name: 'My attendance', note: 'Days present and late', href: '/dashboard/my-attendance', Icon: MapPin },
-  { name: 'School fees', note: 'Coming soon', href: '', Icon: Lock },
   { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
   { name: 'CBT practice', note: 'Coming soon', href: '', Icon: Lock },
 ];
@@ -120,7 +120,6 @@ function StudentHome({ profile }: { profile: Profile }) {
     ['Portal ID', profile.admission_number || profile.login_id || 'Not set'],
     ['Class', profile.class_name || 'No class yet'],
     ['Class teacher', teacher || 'Not set yet'],
-    ['School fees', 'Not added yet'],
   ];
 
   return (
@@ -142,6 +141,8 @@ function StudentHome({ profile }: { profile: Profile }) {
           </div>
         </div>
       </section>
+
+      <TermInfo role="student" />
 
       <h2 className="mt-8 font-serif text-lg font-semibold text-slate-900">My details</h2>
       <dl className="mt-3 divide-y divide-slate-100 rounded-xl border border-slate-200 bg-white px-4">
@@ -297,6 +298,8 @@ export default function DashboardPage() {
               Signed in as {ROLE_LABEL[profile.role]}
               {profile.login_id || profile.email ? ` (${profile.login_id || profile.email})` : ''}
             </p>
+
+            <TermInfo role={profile.role} />
 
             <h2 className="mt-10 font-serif text-xl font-semibold text-slate-900">Your sections</h2>
             <div className="mt-5 grid gap-4 sm:grid-cols-2">

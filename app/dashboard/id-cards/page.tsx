@@ -103,7 +103,7 @@ const cardBox: React.CSSProperties = {
   overflow: 'hidden',
   width: '85.6mm',
   height: '54mm',
-  borderRadius: '3mm',
+  borderRadius: '0',
   border: '0.3mm solid #cbd5e1',
   background: '#ffffff',
   fontFamily: 'var(--font-sans), system-ui, sans-serif',
@@ -176,7 +176,7 @@ function IdCard({ r, photo, qr, kids, address }: { r: Row; photo?: string; qr?: 
 function CardBack({ s, role, signature, stamp }: { s: CardSettings; role: Role; signature?: string; stamp?: string }) {
   const logo = useSchoolLogo();
   const who = role === 'student' ? 'a bonafide student' : role === 'parent' ? 'a registered parent' : 'a bonafide staff member';
-  const title = s.signatory_title.startsWith('School') ? s.signatory_title : `School ${s.signatory_title}`;
+  const address = s.return_line.trim() || '20, Ikeanobi Street, Islamic Estate, Kajola Titun, Ifo, Ogun State';
   const band: React.CSSProperties = { position: 'absolute', left: 0, right: 0, height: '4mm', background: CARD_GREEN };
 
   return (
@@ -184,28 +184,29 @@ function CardBack({ s, role, signature, stamp }: { s: CardSettings; role: Role; 
       {logo && <img src={logo} alt="" style={abs({ left: '23.8mm', top: '8mm', width: '38mm', height: '38mm', objectFit: 'contain', opacity: 0.08 })} />}
       <div style={{ ...band, top: 0, borderBottom: `1.2mm solid ${CARD_GOLD}` }} />
 
-      <div className="font-serif" style={abs({ left: '4mm', right: '4mm', top: '7mm', textAlign: 'center', fontStyle: 'italic', fontWeight: 600, fontSize: '6.5pt', lineHeight: 1.3, color: '#000' })}>
+      <div className="font-serif" style={abs({ left: '4mm', right: '4mm', top: '6mm', textAlign: 'center', fontStyle: 'italic', fontWeight: 600, fontSize: '6pt', lineHeight: 1.3, color: '#000' })}>
         This is to certify that the bearer of this ID Card is {who} of Hamzah Model College and is entitled to all the privileges and facilities of the school.
       </div>
 
-      <div style={abs({ left: '10mm', right: '10mm', top: '18.5mm', height: '14mm', display: 'flex', alignItems: 'center', justifyContent: 'center' })}>
+      <div style={abs({ left: '5mm', top: '15.5mm', width: '21mm', height: '21mm', display: 'flex', alignItems: 'center', justifyContent: 'center', borderRadius: '50%', border: stamp ? 'none' : '0.3mm dashed #94a3b8' })}>
         {stamp ? (
-          <img src={stamp} alt="School stamp" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+          <img src={stamp} alt="School stamp" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
         ) : (
-          <div className="font-serif" style={{ width: '100%', border: `0.8mm double ${BLUE}`, color: BLUE, textAlign: 'center', fontWeight: 700, lineHeight: 1.25, padding: '0.5mm' }}>
-            <div style={{ fontSize: '8pt' }}>HAMZAH MODEL COLLEGE</div>
-            <div style={{ fontSize: '6.5pt', fontStyle: 'italic' }}>Success Here and Hereafter</div>
-            <div style={{ fontSize: '5pt' }}>{s.return_line.trim() || ADDRESS}</div>
-          </div>
+          <span style={{ fontSize: '5pt', color: '#94a3b8' }}>School stamp</span>
         )}
       </div>
 
-      <div style={abs({ left: '22mm', right: '22mm', top: '32.5mm', height: '9mm', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '0.3mm solid #000' })}>
-        {signature && <img src={signature} alt="Signature" style={{ maxHeight: '9mm', maxWidth: '100%', objectFit: 'contain' }} />}
+      <div style={abs({ left: '32mm', right: '6mm', top: '17mm', height: '13mm', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', borderBottom: '0.3mm solid #000' })}>
+        {signature && <img src={signature} alt="Signature" style={{ maxHeight: '12mm', maxWidth: '100%', objectFit: 'contain' }} />}
       </div>
-      <div className="font-serif" style={abs({ left: '10mm', right: '10mm', top: '42mm', textAlign: 'center', color: '#000', lineHeight: 1.2 })}>
+      <div className="font-serif" style={abs({ left: '32mm', right: '6mm', top: '30.5mm', textAlign: 'center', color: '#000', lineHeight: 1.2 })}>
         {s.signatory_name.trim() && <div style={{ fontSize: '6pt' }}>{s.signatory_name}</div>}
-        <div style={{ fontSize: '7.5pt', fontWeight: 700 }}>{title}</div>
+        <div style={{ fontSize: '7pt', fontWeight: 700 }}>{s.signatory_title}</div>
+      </div>
+
+      <div style={abs({ left: '4mm', right: '4mm', top: '37.5mm', textAlign: 'center', fontSize: '5.2pt', lineHeight: 1.3, color: '#1e293b' })}>
+        <div>This card remains the property of <strong>HAMZAH MODEL COLLEGE</strong>. It is not transferable and must be carried and shown on request while on school premises.</div>
+        <div>If found, please return it to {address}.</div>
       </div>
 
       <div style={{ ...band, bottom: 0, borderTop: `1.2mm solid ${CARD_GOLD}` }} />

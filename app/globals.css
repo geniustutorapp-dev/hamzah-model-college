@@ -32,3 +32,11 @@ body {
   background: #fafaf9;
   color: #334155;
 }
+
+@media screen {
+  body,
+  .bg-stone-50,
+  .min-h-screen.bg-white {
+    background-color: #f0f7f1;
+  }
+}

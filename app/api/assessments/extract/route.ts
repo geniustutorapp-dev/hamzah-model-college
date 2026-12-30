@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 // @ts-ignore -- mammoth ships its own types; this keeps the build safe either way
 import mammoth from 'mammoth';
 
-const MODELS = [process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const MODELS = [process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
 const STR = { type: 'STRING' };

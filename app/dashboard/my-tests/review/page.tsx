@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import MathText from '@/lib/MathText';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -161,7 +162,7 @@ export default function ReviewPage() {
                   </span>
                 )}
               </div>
-              <p className="mt-2 whitespace-pre-wrap text-slate-900">{q.text}</p>
+              <p className="mt-2 whitespace-pre-wrap leading-loose text-slate-900"><MathText text={q.text} /></p>
 
               {q.kind === 'mcq' && (
                 <ul className="mt-3 space-y-1.5">
@@ -175,7 +176,7 @@ export default function ReviewPage() {
                           isRight ? 'border-green-400 bg-green-50 text-green-900' : mine ? 'border-red-300 bg-red-50 text-red-800' : 'border-slate-200 text-slate-700'
                         }`}
                       >
-                        <span className="font-semibold">{o.label}.</span> {o.text}
+                        <span className="font-semibold">{o.label}.</span> <MathText text={o.text} />
                         {mine && <span className="ml-2 text-xs font-semibold">Your answer</span>}
                         {isRight && <span className="ml-2 text-xs font-semibold">Correct answer</span>}
                       </li>
@@ -186,16 +187,16 @@ export default function ReviewPage() {
 
               {q.kind === 'short' && (
                 <div className="mt-3 space-y-1 text-sm">
-                  <p>Your answer: <span className="font-medium">{given || 'No answer'}</span></p>
-                  <p>Accepted: <span className="font-medium">{(q.accepted || []).join(', ') || 'None listed'}</span></p>
+                  <p>Your answer: <span className="font-medium"><MathText text={given || 'No answer'} /></span></p>
+                  <p>Accepted: <span className="font-medium"><MathText text={(q.accepted || []).join(', ') || 'None listed'} /></span></p>
                 </div>
               )}
 
               {q.kind === 'theory' && (
                 <div className="mt-3 space-y-2 text-sm">
-                  <p className="whitespace-pre-wrap">Your answer: <span className="font-medium">{given || 'No answer'}</span></p>
+                  <p className="whitespace-pre-wrap">Your answer: <span className="font-medium"><MathText text={given || 'No answer'} /></span></p>
                   {q.model_answer && (
-                    <p className="whitespace-pre-wrap rounded bg-stone-50 px-3 py-2">Marking guide: {q.model_answer}</p>
+                    <p className="whitespace-pre-wrap rounded bg-stone-50 px-3 py-2">Marking guide: <MathText text={q.model_answer} /></p>
                   )}
                 </div>
               )}

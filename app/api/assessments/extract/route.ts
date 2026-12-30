@@ -3,54 +3,42 @@ import { createClient } from '@supabase/supabase-js';
 // @ts-ignore -- mammoth ships its own types; this keeps the build safe either way
 import mammoth from 'mammoth';
 
-const MODEL = process.env.ANTHROPIC_MODEL || 'claude-sonnet-5-6';
+const MODELS = [process.env.GEMINI_MODEL || 'gemini-3.8-flash', 'gemini-3.5-flash-lite'];
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
 
-const TOOL = {
-  name: 'save_questions',
-  description: 'Save every question found in the exam paper together with its answer.',
-  input_schema: {
-    type: 'object',
-    properties: {
-      questions: {
-        type: 'array',
-        items: {
-          type: 'object',
-          properties: {
-            kind: { type: 'string', enum: ['mcq', 'short', 'theory'] },
-            text: { type: 'string', description: 'The question exactly as written.' },
-            options: {
-              type: 'array',
-              description: 'Multiple choice only: the options in order.',
-              items: {
-                type: 'object',
-                properties: { label: { type: 'string' }, text: { type: 'string' } },
-                required: ['label', 'text'],
-              },
-            },
-            correct: { type: 'string', description: 'Multiple choice only: the label of the correct option, for example B.' },
-            accepted: {
-              type: 'array',
-              items: { type: 'string' },
-              description: 'Short answer only: every answer that should be accepted as correct.',
-            },
-            model_answer: { type: 'string', description: 'Theory only: the marking guide or model answer from the paper.' },
-            marks: { type: 'number', description: 'Marks for this question if the paper states them.' },
-            note: { type: 'string', description: 'Anything the teacher should double check, for example a missing answer.' },
+const STR = { type: 'STRING' };
+const SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    questions: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          kind: { type: 'STRING', enum: ['mcq', 'short', 'theory'] },
+          text: STR,
+          options: {
+            type: 'ARRAY',
+            items: { type: 'OBJECT', properties: { label: STR, text: STR }, required: ['label', 'text'] },
           },
-          required: ['kind', 'text'],
+          correct: STR,
+          accepted: { type: 'ARRAY', items: STR },
+          model_answer: STR,
+          marks: { type: 'NUMBER' },
+          note: STR,
         },
+        required: ['kind', 'text'],
       },
     },
-    required: ['questions'],
   },
+  required: ['questions'],
 };
 
 const INSTRUCTION = `You are turning a school exam paper into a computer-based test.
 The paper includes the answers, either printed beside each question or in an answer key or marking scheme.
 
 Rules:
-- Call save_questions once with every question, in the order they appear.
+- Return every question, in the order they appear.
 - kind "mcq": a multiple choice question. Give the options with their labels (A, B, C, D) and set "correct" to the label of the right option, using the answer key.
 - kind "short": a fill-in-the-blank or one-word or number answer. Put every acceptable answer in "accepted".
 - kind "theory": an essay, explain, describe, solve-in-full or structured question. Put the marking guide or model answer in "model_answer" if the paper gives one.
@@ -128,9 +116,9 @@ function clean(raw: any[]): Clean[] {
 export async function POST(req: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  const apiKey = process.env.ANTHROPIC_API_KEY;
+  const apiKey = process.env.GEMINI_API_KEY;
   if (!url || !serviceKey) return fail('The server is missing SUPABASE_SERVICE_ROLE_KEY.', 500);
-  if (!apiKey) return fail('The AI is not set up yet. Add ANTHROPIC_API_KEY in Vercel and redeploy.', 500);
+  if (!apiKey) return fail('The AI is not set up yet. Add GEMINI_API_KEY in Vercel and redeploy.', 500);
 
   const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
   if (!token) return fail('Not signed in.', 401);
@@ -162,12 +150,9 @@ export async function POST(req: Request) {
   if (dErr || !file) return fail('The uploaded paper could not be read from storage.', 500);
   const buffer = Buffer.from(await file.arrayBuffer());
 
-  let content: any[];
+  let parts: any[];
   if (a.pdf_path.toLowerCase().endsWith('.pdf')) {
-    content = [
-      { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: buffer.toString('base64') } },
-      { type: 'text', text: INSTRUCTION },
-    ];
+    parts = [{ inline_data: { mime_type: 'application/pdf', data: buffer.toString('base64') } }, { text: INSTRUCTION }];
   } else {
     let text = '';
     try {
@@ -177,40 +162,45 @@ export async function POST(req: Request) {
       return fail('That Word file could not be opened. Save it again as .docx and upload it.', 400);
     }
     if (text.length < 20) return fail('That Word file has no readable text.', 400);
-    content = [{ type: 'text', text: `Here is the exam paper:\n\n${text}\n\n${INSTRUCTION}` }];
+    parts = [{ text: `Here is the exam paper:\n\n${text}\n\n${INSTRUCTION}` }];
   }
 
-  let ai: Response;
-  try {
-    ai = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-        'content-type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: 20000,
-        tools: [TOOL],
-        tool_choice: { type: 'tool', name: 'save_questions' },
-        messages: [{ role: 'user', content }],
-      }),
-    });
-  } catch {
-    return fail('Could not reach the AI service. Try again in a moment.', 502);
+  let ai: Response | null = null;
+  let json: any = {};
+  for (const model of MODELS) {
+    try {
+      ai = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'x-goog-api-key': apiKey, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts }],
+          generationConfig: { responseMimeType: 'application/json', responseSchema: SCHEMA, maxOutputTokens: 32000 },
+        }),
+      });
+    } catch {
+      return fail('Could not reach the AI service. Try again in a moment.', 502);
+    }
+    json = await ai.json().catch(() => ({}));
+    if (![404, 429, 503].includes(ai.status)) break;
   }
 
-  const json: any = await ai.json().catch(() => ({}));
-  if (!ai.ok) {
-    const m = String(json?.error?.message || `status ${ai.status}`).slice(0, 300);
-    return fail(`The AI service refused the request: ${m}`, 502);
+  if (!ai || !ai.ok) {
+    const m = String(json?.error?.message || `status ${ai?.status}`).slice(0, 300);
+    return fail(`Gemini refused the request: ${m}`, 502);
   }
-  if (json.stop_reason === 'max_tokens') {
+  const candidate = json.candidates?.[0];
+  if (candidate?.finishReason === 'MAX_TOKENS') {
     return fail('This paper is too long to convert in one go. Split it into two files and try each.', 400);
   }
-  const block = (json.content || []).find((b: any) => b.type === 'tool_use');
-  const questions = clean(Array.isArray(block?.input?.questions) ? block.input.questions : []);
+
+  let found: any[] = [];
+  try {
+    const out = (candidate?.content?.parts || []).filter((p: any) => !p.thought).map((p: any) => p.text || '').join('');
+    found = JSON.parse(out).questions || [];
+  } catch {
+    return fail('The AI reply could not be read. Please try again.', 502);
+  }
+  const questions = clean(Array.isArray(found) ? found : []);
   if (!questions.length) return fail('The AI did not find any questions in that file.', 422);
 
   await admin.from('assessment_questions').delete().eq('assessment_id', id);

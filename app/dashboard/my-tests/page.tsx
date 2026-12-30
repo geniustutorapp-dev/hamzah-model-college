@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
@@ -53,6 +53,7 @@ export default function MyTestsPage() {
   const [rows, setRows] = useState<Row[]>([]);
   const [subjects, setSubjects] = useState<Record<string, string>>({});
   const [attempts, setAttempts] = useState<Record<string, Att>>({});
+  const [waiting, setWaiting] = useState<string[]>([]);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -65,10 +66,11 @@ export default function MyTestsPage() {
       const { data: me } = await supabase.from('profiles').select('role').eq('id', uid).maybeSingle();
       if (!me || me.role !== 'student') return router.replace('/dashboard');
 
-      const [a, s, t] = await Promise.all([
+      const [a, s, t, p] = await Promise.all([
         supabase.from('assessments').select('id, title, kind, mode, subject_id, max_marks, duration_minutes, opens_at, closes_at, results_released').order('opens_at', { ascending: false }).limit(100),
         supabase.from('school_subjects').select('id, name'),
         supabase.from('assessment_attempts').select('assessment_id, ends_at, submitted_at, score, marked_at').eq('student_id', uid),
+        supabase.rpc('my_pending_assessments'),
       ]);
       setRows((a.data as Row[]) || []);
       const sm: Record<string, string> = {};
@@ -81,6 +83,7 @@ export default function MyTestsPage() {
         am[r.assessment_id] = r as Att;
       });
       setAttempts(am);
+      setWaiting(((p.data || []) as any[]).filter((r) => !r.ready).map((r) => r.id));
       setReady(true);
     })();
   }, [router]);
@@ -99,8 +102,6 @@ export default function MyTestsPage() {
     }
     router.push(`/dashboard/my-tests/take?id=${(data as any).assessment_id}`);
   }
-
-  const sorted = useMemo(() => rows, [rows]);
 
   if (!ready) {
     return (
@@ -160,19 +161,21 @@ export default function MyTestsPage() {
 
         <section>
           <h2 className="font-serif text-xl font-semibold text-slate-900">Your class</h2>
-          {sorted.length === 0 ? (
+          {rows.length === 0 ? (
             <p className="mt-3 rounded border border-slate-200 bg-white px-4 py-8 text-center text-slate-500">
               Nothing has been set for your class yet.
             </p>
           ) : (
             <ul className="mt-3 space-y-3">
-              {sorted.map((a) => {
+              {rows.map((a) => {
                 const at = attempts[a.id];
                 const now = Date.now();
                 const opens = new Date(a.opens_at).getTime();
                 const closes = new Date(a.closes_at).getTime();
+                const locked = waiting.includes(a.id);
                 let chip = { t: 'Open now', c: 'bg-green-100 text-green-900' };
                 if (at?.submitted_at) chip = { t: 'Submitted', c: 'bg-green-100 text-green-900' };
+                else if (locked) chip = { t: 'Waiting for approval', c: 'bg-amber-100 text-amber-900' };
                 else if (at && new Date(at.ends_at).getTime() > now) chip = { t: 'In progress', c: 'bg-blue-100 text-blue-900' };
                 else if (at) chip = { t: 'Time up', c: 'bg-amber-100 text-amber-900' };
                 else if (now < opens) chip = { t: 'Not open yet', c: 'bg-slate-100 text-slate-700' };
@@ -197,7 +200,7 @@ export default function MyTestsPage() {
                       <p className="mt-2 text-sm font-semibold text-green-800">Your score: {at.score} out of {a.max_marks}</p>
                     )}
                     <div className="mt-3 flex flex-wrap gap-2">
-                      {resume && (
+                      {resume && !locked && (
                         <Link href={`/dashboard/my-tests/take?id=${a.id}`} className={`rounded px-4 py-2 text-sm font-semibold text-white ${FOCUS}`} style={{ backgroundColor: GREEN }}>
                           Continue
                         </Link>

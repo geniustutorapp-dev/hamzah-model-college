@@ -43,7 +43,7 @@ Rules:
 - kind "short": a fill-in-the-blank or one-word or number answer. Put every acceptable answer in "accepted".
 - kind "theory": an essay, explain, describe, solve-in-full or structured question. Put the marking guide or model answer in "model_answer" if the paper gives one.
 - Copy question text exactly. Do not include headings, instructions or section titles as questions.
-- Write maths in plain text: use ^ for powers, / for fractions and sqrt() for roots.
+- Write all maths with real Unicode symbols, never with ^, sqrt() or LaTeX. Powers as superscripts (x², 2³, a⁶b⁴), lower numbers as subscripts (log₂8, a₁), roots as √16, ∛8 or √(x+1), and use × ÷ ± ≤ ≥ ≠ π θ °. Write simple fractions as ½ ⅓ ¾ and other fractions as (a+b)/(c−d). Write a fractional power as a root, for example 16 to the power one half is √16. This applies to questions, options and answers.
 - Use the marks printed in the paper when they are given. If they are not given, leave "marks" out.
 - Never invent an answer. If the answer is missing or unclear, leave "correct" or "accepted" empty and say so in "note".`;
 

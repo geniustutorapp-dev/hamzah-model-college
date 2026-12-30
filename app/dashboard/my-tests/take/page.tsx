@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Source_Serif_4, Public_Sans } from 'next/font/google';
 import { Loader2, Upload } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import MathText from '@/lib/MathText';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -481,7 +482,7 @@ export default function TakePage() {
                     <p className="text-xs text-slate-500">
                       Question {current + 1} of {questions.length}, {q.marks} mark{q.marks === 1 ? '' : 's'}
                     </p>
-                    <p className="mt-2 whitespace-pre-wrap text-lg leading-relaxed text-slate-900">{q.text}</p>
+                    <p className="mt-2 whitespace-pre-wrap text-lg leading-loose text-slate-900"><MathText text={q.text} /></p>
 
                     {q.kind === 'mcq' && (
                       <div className="mt-4 space-y-2" role="radiogroup" aria-label="Choose one answer">
@@ -501,7 +502,7 @@ export default function TakePage() {
                               <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${on ? 'bg-green-700 text-white' : 'bg-slate-100 text-slate-700'}`}>
                                 {o.label}
                               </span>
-                              <span className="pt-0.5 text-slate-900">{o.text}</span>
+                              <span className="pt-0.5 text-slate-900"><MathText text={o.text} /></span>
                             </button>
                           );
                         })}

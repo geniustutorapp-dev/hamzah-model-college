@@ -1,12 +1,10 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
 import TeacherInfo from '@/lib/TeacherInfo';
 
 type Child = { full_name: string; class_name: string; amount: number | null };
-const LINK = 'mt-3 block border-t border-slate-100 pt-3 font-semibold text-green-900 underline';
 
 export default function TermInfo({ role }: { role: string }) {
   const [info, setInfo] = useState({ session: '', term: '' });
@@ -47,13 +45,6 @@ export default function TermInfo({ role }: { role: string }) {
               </span>
             </p>
           ))}
-        {role === 'super_admin' && (
-          <>
-            <Link href="/dashboard/website/fees" className={LINK}>Edit term and class fees</Link>
-            <Link href="/dashboard/website/fees/students" className={LINK}>Set fee for one student</Link>
-            <Link href="/dashboard/approvals" className={LINK}>Approve tests and exams</Link>
-          </>
-        )}
       </div>
       {role === 'teacher' && <TeacherInfo />}
     </>

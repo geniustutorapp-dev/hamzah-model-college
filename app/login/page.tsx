@@ -36,7 +36,7 @@ export default function LoginPage() {
   const [error, setError] = useState('');
   const [year, setYear] = useState(2026);
 
-    useEffect(() => {
+  useEffect(() => {
     setYear(new Date().getFullYear());
     router.prefetch('/dashboard');
   }, [router]);
@@ -57,6 +57,7 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    if (!window.confirm(`Sign in as ${identifier.trim()}?`)) return;
     setLoading(true);
     try {
       const { error: err } = await supabase.auth.signInWithPassword({
@@ -68,7 +69,7 @@ export default function LoginPage() {
         setLoading(false);
         return;
       }
-            // The dashboard sends people with a temporary password to choose a new one.
+      // The dashboard sends people with a temporary password to choose a new one.
       router.replace('/dashboard');
     } catch {
       setError('Could not reach the server. Check your internet connection.');

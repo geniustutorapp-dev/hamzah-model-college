@@ -77,6 +77,7 @@ const LINKS: Record<string, string> = {
   Announcements: '/dashboard/website?tab=news',
   'Term and fees': '/dashboard/website/fees',
   'Student fees': '/dashboard/website/fees/students',
+  'Weekly register': '/dashboard/register',
 };
 
 function linkFor(name: string, role: Role): string | undefined {

@@ -57,7 +57,6 @@ export default function LoginPage() {
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError('');
-    if (!window.confirm(`Sign in as ${identifier.trim()}?`)) return;
     setLoading(true);
     try {
       const { error: err } = await supabase.auth.signInWithPassword({

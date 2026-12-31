@@ -89,7 +89,7 @@ function linkFor(name: string, role: Role): string | undefined {
 
 const STUDENT_TILES: Tile[] = [
   { name: 'Tests and exams', note: 'Enter a code or see your list', href: '/dashboard/my-tests', Icon: KeyRound },
-  { name: 'My results', note: 'Released scores and corrections', href: '/dashboard/my-tests', Icon: GraduationCap },
+  { name: 'My results', note: 'Scores and grades', href: '/dashboard/my-results', Icon: GraduationCap },
   { name: 'My attendance', note: 'Days present and late', href: '/dashboard/my-attendance', Icon: MapPin },
   { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
   { name: 'CBT practice', note: 'Coming soon', href: '', Icon: Lock },

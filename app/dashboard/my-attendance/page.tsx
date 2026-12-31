@@ -24,6 +24,7 @@ interface Rec {
   student_id: string;
   date: string;
   status: Status;
+  name?: string;
 }
 
 const CHIP: Record<Status, string> = {
@@ -44,6 +45,7 @@ export default function MyAttendancePage() {
   const [active, setActive] = useState('');
   const [recs, setRecs] = useState<Rec[]>([]);
   const [isParent, setIsParent] = useState(false);
+  const [title, setTitle] = useState('This term');
 
   useEffect(() => {
     (async () => {
@@ -77,7 +79,9 @@ export default function MyAttendancePage() {
       setActive(kids[0]?.id || '');
 
       if (kids.length) {
-        const since = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+        const { data: t } = await supabase.from('term_info').select('*').maybeSingle();
+        const since: string = t?.week1 || new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
+        setTitle([t?.term, t?.session].filter(Boolean).join(', ') || 'This term');
         const [at, hol] = await Promise.all([
           supabase
             .from('attendance')
@@ -88,7 +92,7 @@ export default function MyAttendancePage() {
             .limit(3000),
           supabase.rpc('my_holidays'),
         ]);
-        const off: Rec[] = ((hol.data || []) as { student_id: string; date: string }[])
+        const off: Rec[] = ((hol.data || []) as { student_id: string; date: string; name: string }[])
           .filter((h) => h.date >= since)
           .map((h) => ({ ...h, status: 'holiday' }));
         const closed = new Set(off.map((h) => `${h.student_id}-${h.date}`));
@@ -134,7 +138,7 @@ export default function MyAttendancePage() {
         <div>
           <h1 className="font-serif text-3xl font-semibold text-slate-900">Attendance</h1>
           <p className="mt-2 text-slate-600">
-            The last 120 days. Only days the school recorded appear here. Late arrivals count as present.
+            {title}. Only days the school recorded appear here. Late arrivals count as present.
           </p>
         </div>
 
@@ -186,17 +190,17 @@ export default function MyAttendancePage() {
             </div>
 
             <section>
-              <h2 className="font-serif text-xl font-semibold text-slate-900">Recent days</h2>
+              <h2 className="font-serif text-xl font-semibold text-slate-900">Days this term</h2>
               {mine.length === 0 ? (
                 <p className="mt-3 rounded border border-slate-200 bg-white px-4 py-6 text-center text-slate-500">
-                  No attendance has been recorded yet.
+                  No attendance has been recorded this term yet.
                 </p>
               ) : (
                 <ul className="mt-3 divide-y divide-slate-100 overflow-hidden rounded border border-slate-200 bg-white">
-                  {mine.slice(0, 40).map((r) => (
+                  {mine.map((r) => (
                     <li key={`${r.student_id}-${r.date}`} className="flex items-center justify-between px-4 py-3 text-sm">
                       <span className="text-slate-800">{formatDay(r.date)}</span>
-                      <span className={`rounded px-2.5 py-1 text-xs font-semibold ${CHIP[r.status]}`}>{WORD[r.status]}</span>
+                      <span className={`rounded px-2.5 py-1 text-xs font-semibold ${CHIP[r.status]}`}>{r.name || WORD[r.status]}</span>
                     </li>
                   ))}
                 </ul>

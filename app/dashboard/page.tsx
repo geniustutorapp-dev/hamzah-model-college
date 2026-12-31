@@ -60,7 +60,7 @@ const ROLE_LABEL: Record<Role, string> = {
 const ADMIN = ['Lesson notes', 'Approvals', 'Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'];
 
 const SECTIONS: Record<'super_admin' | 'admin' | 'parent', string[]> = {
-  super_admin: ['Term and fees', 'Student fees', ...ADMIN],
+  super_admin: ['Term and fees', 'Student fees', 'Weekly register', ...ADMIN],
   admin: ADMIN,
   parent: ['My child’s results', 'Attendance'],
 };
@@ -93,6 +93,7 @@ const STUDENT_TILES: Tile[] = [
   { name: 'My attendance', note: 'Days present and late', href: '/dashboard/my-attendance', Icon: MapPin },
   { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
   { name: 'CBT practice', note: 'Coming soon', href: '', Icon: Lock },
+  { name: 'Weekly register', note: '13 weeks and holidays', href: '/dashboard/register', Icon: MapPin },
 ];
 
 const TEACHER_TILES: Tile[] = [
@@ -101,6 +102,7 @@ const TEACHER_TILES: Tile[] = [
   { name: 'Assessments', note: 'Tests, exams and marking', href: '/dashboard/assessments', Icon: KeyRound },
   { name: 'Attendance', note: 'Scan or mark your class', href: '/dashboard/attendance', Icon: MapPin },
   { name: 'Timetable', note: 'Coming soon', href: '', Icon: Lock },
+  { name: 'Weekly register', note: '13 weeks and holidays', href: '/dashboard/register', Icon: MapPin },
 ];
 
 function Hero({ title, subtitle, photo }: { title: string; subtitle: string; photo: string }) {

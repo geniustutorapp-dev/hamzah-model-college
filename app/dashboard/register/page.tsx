@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import HolidayNames from '@/lib/HolidayNames';
 
 const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
 const BOX = 'w-full rounded border border-slate-300 bg-white p-3';
@@ -14,7 +15,7 @@ type Student = { id: string; full_name: string };
 type Reg = {
   id: string; class_name: string; session: string; term: string; week: number; students: number; present: number;
   days_open: number; percent: number | null; status: string; comment: string; holidays: number[];
-  marks: Record<string, number[]>; submitted_by: string; approved_by: string; approved_at: string; signature: string;
+  marks: Record<string, number[]>; holiday_names: Record<string, string>; submitted_by: string; approved_by: string; approved_at: string; signature: string;
 };
 
 const day = (v: string) => new Date(v).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'long', year: 'numeric' });
@@ -67,6 +68,7 @@ function Summary({ r }: { r: Reg }) {
     <>
       <p className="font-semibold">{r.class_name}, Week {r.week} ({r.term}, {r.session})</p>
       <p>Students: {r.students}. Present marks: {r.present}. Days open: {r.days_open}.</p>
+      {r.holidays.map((d) => <p key={d}>{DAYS[d]}: {r.holiday_names?.[d] || 'Holiday'}</p>)}
       <p className="text-lg font-semibold text-green-900">{r.percent == null ? 'No school days' : `${r.percent}%`}</p>
       <p className="capitalize">{r.status}{r.submitted_by ? `, by ${r.submitted_by}` : ''}</p>
       {r.comment && <p>Comment: {r.comment}</p>}
@@ -222,6 +224,8 @@ export default function RegisterPage() {
                   ))}
                 </div>
               </div>
+                          
+              <HolidayNames cls={cls} week={week} holidays={holidays} locked={locked} />
               {students.map((s) => (
                 <div key={s.id} className={CARD}>
                   <p className="font-semibold">{s.full_name}</p>

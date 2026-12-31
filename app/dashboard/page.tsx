@@ -10,6 +10,7 @@ import { SchoolMark } from '@/lib/SchoolLogo';
 import { signOutFast } from '@/lib/signOut';
 import TermInfo from '@/lib/TermInfo';
 import { Today } from '@/lib/dates';
+import WelcomePopup from '@/lib/WelcomePopup';
 
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
@@ -304,7 +305,7 @@ export default function DashboardPage() {
           </Link>
           <button
             type="button"
-            onClick={() => signOutFast()}
+            onClick={() => { if (window.confirm('Are you sure you want to sign out?')) { sessionStorage.removeItem('hmc_welcomed'); signOutFast(); } }}
             className={`inline-flex shrink-0 items-center gap-2 rounded border border-slate-300 px-3 py-2 text-sm font-medium text-slate-800 ${FOCUS}`}
           >
             <LogOut className="h-4 w-4" /> Sign out
@@ -333,6 +334,7 @@ export default function DashboardPage() {
         )}
 
         {status === 'ready' && profile && <Home profile={profile} />}
+        {status === 'ready' && profile && <WelcomePopup id={profile.id} name={profile.full_name} />}
       </main>
     </div>
   );

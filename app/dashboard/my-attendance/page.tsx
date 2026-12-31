@@ -10,12 +10,11 @@ import { supabase } from '@/lib/supabase';
 const serif = Source_Serif_4({ subsets: ['latin'], variable: '--font-serif', display: 'swap' });
 const sans = Public_Sans({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 
-const GREEN = '#14532d';
 const GOLD = '#c9a227';
 const FOCUS =
   'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-500';
 
-type Status = 'present' | 'late' | 'absent';
+type Status = 'present' | 'late' | 'absent' | 'holiday';
 interface Child {
   id: string;
   full_name: string | null;
@@ -31,8 +30,9 @@ const CHIP: Record<Status, string> = {
   present: 'bg-green-100 text-green-900',
   late: 'bg-amber-100 text-amber-900',
   absent: 'bg-red-100 text-red-800',
+  holiday: 'bg-blue-100 text-blue-900',
 };
-const WORD: Record<Status, string> = { present: 'Present', late: 'Present, late', absent: 'Absent' };
+const WORD: Record<Status, string> = { present: 'Present', late: 'Present, late', absent: 'Absent', holiday: 'Holiday' };
 
 const formatDay = (d: string) =>
   new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
@@ -78,25 +78,33 @@ export default function MyAttendancePage() {
 
       if (kids.length) {
         const since = new Date(Date.now() - 120 * 86400000).toISOString().slice(0, 10);
-        const { data: at } = await supabase
-          .from('attendance')
-          .select('student_id, date, status')
-          .in('student_id', kids.map((k) => k.id))
-          .gte('date', since)
-          .order('date', { ascending: false })
-          .limit(3000);
-        setRecs((at as Rec[]) || []);
+        const [at, hol] = await Promise.all([
+          supabase
+            .from('attendance')
+            .select('student_id, date, status')
+            .in('student_id', kids.map((k) => k.id))
+            .gte('date', since)
+            .order('date', { ascending: false })
+            .limit(3000),
+          supabase.rpc('my_holidays'),
+        ]);
+        const off: Rec[] = ((hol.data || []) as { student_id: string; date: string }[])
+          .filter((h) => h.date >= since)
+          .map((h) => ({ ...h, status: 'holiday' }));
+        const closed = new Set(off.map((h) => `${h.student_id}-${h.date}`));
+        const marked = ((at.data || []) as Rec[]).filter((r) => !closed.has(`${r.student_id}-${r.date}`));
+        setRecs([...marked, ...off].sort((a, b) => b.date.localeCompare(a.date)));
       }
       setLoading(false);
     })();
   }, [router]);
 
   const mine = useMemo(() => recs.filter((r) => r.student_id === active), [recs, active]);
-  // A late arrival still counts as present
+  // A late arrival still counts as present; holidays are not counted
   const present = mine.filter((r) => r.status === 'present' || r.status === 'late').length;
   const late = mine.filter((r) => r.status === 'late').length;
   const absent = mine.filter((r) => r.status === 'absent').length;
-  const rate = mine.length ? Math.round((present / mine.length) * 100) : null;
+  const rate = present + absent ? Math.round((present / (present + absent)) * 100) : null;
   const child = children.find((c) => c.id === active);
 
   if (loading) {

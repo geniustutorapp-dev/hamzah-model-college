@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import TeacherInfo from '@/lib/TeacherInfo';
 import TestAlert from '@/lib/TestAlert';
+import ResultAlert from '@/lib/ResultAlert';
 
 type Child = { full_name: string; class_name: string; amount: number | null };
 
@@ -48,6 +49,7 @@ export default function TermInfo({ role }: { role: string }) {
           ))}
       </div>
       {role === 'student' && <TestAlert />}
+      {role === 'student' && <ResultAlert />}
       {role === 'teacher' && <TeacherInfo />}
     </>
   );

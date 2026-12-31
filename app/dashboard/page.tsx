@@ -60,7 +60,7 @@ const ROLE_LABEL: Record<Role, string> = {
 const ADMIN = ['Lesson notes', 'Approvals', 'Website content', 'Announcements', 'Users and roles', 'Teachers and classes', 'Passport photos', 'ID cards', 'Attendance', 'Assessments', 'Student records'];
 
 const SECTIONS: Record<'super_admin' | 'admin' | 'parent', string[]> = {
-  super_admin: ['Term and fees', 'Student fees', 'Weekly register', ...ADMIN],
+  super_admin: ['Term and fees', 'Student fees', 'Weekly register', 'Result approvals', ...ADMIN],
   admin: ADMIN,
   parent: ['My child’s results', 'Attendance'],
 };
@@ -78,6 +78,7 @@ const LINKS: Record<string, string> = {
   'Term and fees': '/dashboard/website/fees',
   'Student fees': '/dashboard/website/fees/students',
   'Weekly register': '/dashboard/register',
+  'Result approvals': '/dashboard/approvals/results',
 };
 
 function linkFor(name: string, role: Role): string | undefined {

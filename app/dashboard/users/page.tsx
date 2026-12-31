@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
@@ -48,8 +47,6 @@ interface NewUser {
   role: Role;
   full_name: string;
   email?: string;
-  admission_number?: string;
-  login_id?: string;
   class_name?: string;
   children?: string;
 }
@@ -95,9 +92,7 @@ export default function UsersPage() {
   // single form
   const [role, setRole] = useState<Role>('student');
   const [fullName, setFullName] = useState('');
-  const [adm, setAdm] = useState('');
   const [email, setEmail] = useState('');
-  const [parentLogin, setParentLogin] = useState('');
   const [cls, setCls] = useState('');
   const [children, setChildren] = useState('');
 
@@ -153,11 +148,11 @@ export default function UsersPage() {
     try {
       const json = await api({
         action: 'create',
-        users: [{ role, full_name: fullName, email, admission_number: adm, login_id: parentLogin, class_name: cls, children }],
+        users: [{ role, full_name: fullName, email: role === 'student' ? '' : email, class_name: cls, children }],
       });
       setResults(json.results);
       if (json.results[0]?.ok) {
-        setFullName(''); setAdm(''); setEmail(''); setParentLogin(''); setCls(''); setChildren('');
+        setFullName(''); setEmail(''); setCls(''); setChildren('');
       }
       loadRows();
     } catch (err: any) {
@@ -173,8 +168,6 @@ export default function UsersPage() {
       role: csvRole,
       full_name: r.full_name || r.name || '',
       email: r.email || '',
-      admission_number: r.admission_number || r.portal_id || '',
-      login_id: r.login_id || '',
       class_name: r.class_name || r.class || '',
       children: r.children || '',
     }));
@@ -232,9 +225,9 @@ export default function UsersPage() {
   function downloadTemplate() {
     const t =
       csvRole === 'student'
-        ? 'full_name,portal_id,class_name\nAisha Bello,HMC/2026/001,SS1 Science\n'
+        ? 'full_name,class_name\nAisha Bello,SS1 Science\n'
         : csvRole === 'parent'
-        ? 'full_name,email,login_id,children\nMr Bello,,P-001,HMC/2026/001;HMC/2026/002\n'
+        ? 'full_name,email,children\nMr Bello,,HMC/STU/2027/0001;HMC/STU/2027/0002\n'
         : 'full_name,email\nMrs Adeyemi,adeyemi@example.com\n';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' }));
@@ -285,32 +278,25 @@ export default function UsersPage() {
               <div>
                 <h2 className="font-serif text-xl font-semibold text-slate-900">Login details</h2>
                 <p className="text-sm text-slate-600">
-                  Temporary passwords are shown only now. Download or print them before you leave this page.
+                  Temporary passwords are shown only now. Download them before you leave this page.
                 </p>
               </div>
               <button type="button" onClick={downloadResults} className={`inline-flex items-center gap-2 rounded border border-slate-300 px-4 py-2 text-sm font-medium hover:bg-slate-100 ${FOCUS}`}>
                 <Download className="h-4 w-4" /> Download CSV
               </button>
             </div>
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 text-slate-500">
-                  <tr><th className="py-2 pr-4">Name</th><th className="py-2 pr-4">Login ID</th><th className="py-2 pr-4">Temporary password</th><th className="py-2">Status</th></tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {results.map((r, i) => (
-                    <tr key={i}>
-                      <td className="py-2 pr-4 font-medium text-slate-900">{r.full_name}</td>
-                      <td className="py-2 pr-4">{r.login_id || ''}</td>
-                      <td className="py-2 pr-4 font-mono">{r.temp_password || ''}</td>
-                      <td className={`py-2 ${r.ok ? 'text-green-800' : 'text-red-700'}`}>
-                        {r.ok ? 'Ready' : r.error}{r.note ? ` (${r.note})` : ''}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <ul className="mt-4 divide-y divide-slate-100 text-sm">
+              {results.map((r, i) => (
+                <li key={i} className="py-3">
+                  <p className="font-medium text-slate-900">{r.full_name}</p>
+                  {r.login_id && <p>Portal ID: <span className="font-mono">{r.login_id}</span></p>}
+                  {r.temp_password && <p>Password: <span className="font-mono">{r.temp_password}</span></p>}
+                  <p className={r.ok ? 'text-green-800' : 'text-red-700'}>
+                    {r.ok ? 'Ready' : r.error}{r.note ? ` (${r.note})` : ''}
+                  </p>
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
@@ -330,42 +316,28 @@ export default function UsersPage() {
             </div>
 
             {role === 'student' && (
-              <>
-                <div>
-                  <label className={LABEL} htmlFor="adm">Portal ID (their login ID)</label>
-                  <input id="adm" value={adm} onChange={(e) => setAdm(e.target.value)} className={INPUT} placeholder="HMC/2026/001" required />
-                </div>
-                <div>
-                  <label className={LABEL} htmlFor="cls">Class</label>
-                  <select id="cls" value={cls} onChange={(e) => setCls(e.target.value)} className={INPUT} required>
-                    <option value="">Choose a class</option>
-                    {CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
-                  </select>
-                </div>
-              </>
-            )}
-            {role === 'parent' && (
-              <>
-                <div>
-                  <label className={LABEL} htmlFor="pe">Email (optional)</label>
-                  <input id="pe" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} />
-                </div>
-                <div>
-                  <label className={LABEL} htmlFor="pl">Login ID (if no email)</label>
-                  <input id="pl" value={parentLogin} onChange={(e) => setParentLogin(e.target.value)} className={INPUT} placeholder="P-001" />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className={LABEL} htmlFor="ch">Children’s Portal IDs (separate with ;)</label>
-                  <input id="ch" value={children} onChange={(e) => setChildren(e.target.value)} className={INPUT} placeholder="HMC/2026/001;HMC/2026/002" />
-                </div>
-              </>
-            )}
-            {role !== 'student' && role !== 'parent' && (
-              <div className="sm:col-span-2">
-                <label className={LABEL} htmlFor="em">Email</label>
-                <input id="em" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} required />
+              <div>
+                <label className={LABEL} htmlFor="cls">Class</label>
+                <select id="cls" value={cls} onChange={(e) => setCls(e.target.value)} className={INPUT} required>
+                  <option value="">Choose a class</option>
+                  {CLASSES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
               </div>
             )}
+            {role !== 'student' && (
+              <div>
+                <label className={LABEL} htmlFor="em">Email (optional)</label>
+                <input id="em" type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={INPUT} />
+              </div>
+            )}
+            {role === 'parent' && (
+              <div className="sm:col-span-2">
+                <label className={LABEL} htmlFor="ch">Children’s Portal IDs (separate with ;)</label>
+                <input id="ch" value={children} onChange={(e) => setChildren(e.target.value)} className={INPUT} placeholder="HMC/STU/2027/0001" />
+              </div>
+            )}
+
+            <p className="text-sm text-slate-500 sm:col-span-2">The Portal ID is created automatically. It is the login ID.</p>
 
             <div className="sm:col-span-2">
               <button type="submit" disabled={busy} className={`inline-flex items-center gap-2 rounded px-6 py-3 text-sm font-semibold text-white disabled:opacity-60 ${FOCUS}`} style={{ backgroundColor: GREEN }}>
@@ -412,33 +384,20 @@ export default function UsersPage() {
             </select>
             <input aria-label="Search users" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name or login ID" className={`${INPUT} sm:w-72`} />
           </div>
-          <div className="mt-4 overflow-x-auto rounded border border-slate-200 bg-white">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-slate-200 bg-stone-50 text-slate-500">
-                <tr><th className="px-4 py-3">Name</th><th className="px-4 py-3">Login ID</th><th className="px-4 py-3">Role</th><th className="px-4 py-3">Class</th><th className="px-4 py-3"><span className="sr-only">Actions</span></th></tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {shown.map((r) => (
-                  <tr key={r.id}>
-                    <td className="px-4 py-3 font-medium text-slate-900">{r.full_name || 'No name'}</td>
-                    <td className="px-4 py-3">{r.login_id || ''}</td>
-                    <td className="px-4 py-3">{ROLE_LABEL[r.role]}</td>
-                    <td className="px-4 py-3">{r.class_name || ''}</td>
-                    <td className="px-4 py-3 text-right">
-                      {(myRole === 'super_admin' || ['teacher', 'student', 'parent'].includes(r.role)) && (
-                        <button type="button" onClick={() => resetPassword(r)} disabled={busy} className={`inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 ${FOCUS}`}>
-                          <KeyRound className="h-3.5 w-3.5" /> Reset password
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {shown.length === 0 && (
-                  <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">No users match. Add one above.</td></tr>
+          <ul className="mt-4 divide-y divide-slate-100 rounded border border-slate-200 bg-white text-sm">
+            {shown.map((r) => (
+              <li key={r.id} className="space-y-1 px-4 py-3">
+                <p className="font-medium text-slate-900">{r.full_name || 'No name'}</p>
+                <p className="text-slate-500">{[r.login_id, ROLE_LABEL[r.role], r.class_name].filter(Boolean).join(' · ')}</p>
+                {(myRole === 'super_admin' || ['teacher', 'student', 'parent'].includes(r.role)) && (
+                  <button type="button" onClick={() => resetPassword(r)} disabled={busy} className={`inline-flex items-center gap-1.5 rounded border border-slate-300 px-3 py-1.5 text-xs font-medium hover:bg-slate-100 ${FOCUS}`}>
+                    <KeyRound className="h-3.5 w-3.5" /> Reset password
+                  </button>
                 )}
-              </tbody>
-            </table>
-          </div>
+              </li>
+            ))}
+            {shown.length === 0 && <li className="px-4 py-8 text-center text-slate-500">No users match. Add one above.</li>}
+          </ul>
         </section>
       </main>
     </div>

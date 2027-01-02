@@ -44,13 +44,11 @@ body {
 
 @media (min-width: 1024px) {
   html {
-    font-size: 20px;
+    font-size: 17px;
   }
 
   main.max-w-md:not(.shadow-xl),
-  main.max-w-2xl,
-  main.max-w-3xl,
-  main.max-w-5xl {
-    max-width: min(64rem, 92vw);
+  main.max-w-2xl {
+    max-width: 44rem;
   }
 }

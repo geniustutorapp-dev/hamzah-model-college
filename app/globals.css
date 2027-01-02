@@ -39,4 +39,14 @@ body {
   .min-h-screen.bg-white {
     background-color: #f0f7f1;
   }
+  @media (min-width: 1024px) {
+  html {
+    font-size: 18px;
+  }
+    
+  main.max-w-md,
+  main.max-w-2xl {
+    max-width: 52rem;
+  }
 }
+
